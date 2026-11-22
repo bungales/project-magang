@@ -22,6 +22,7 @@ import AdminAttendance from './pages/admin/AdminAttendance'
 import AdminVerification from './pages/admin/AdminVerification'
 import AdminSettings from './pages/admin/AdminSettings'
 import AdminExport from './pages/admin/AdminExport'
+import AdminImport from './pages/admin/AdminImport'
 
 // PIC page
 import PicHome from './pages/PicHome'
@@ -108,6 +109,11 @@ function AppRoutes() {
       <Route path="/admin/export" element={
         <ProtectedRoute allowedRoles={['admin']}>
           <AdminLayout><AdminExport /></AdminLayout>
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/import" element={
+        <ProtectedRoute allowedRoles={['admin']}>
+          <AdminLayout><AdminImport /></AdminLayout>
         </ProtectedRoute>
       } />
 

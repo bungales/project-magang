@@ -7,16 +7,16 @@ const AuthContext = createContext(null)
 const MOCK_USERS = [
   {
     id: 'admin-001',
-    email: 'admin@ipas.id',
+    email: 'admin@internpass.id',
     password: 'admin123',
     profile: {
       id: 'admin-001',
-      name: 'Supervisor SDM',
+      name: 'Supervisor GAGS',
       role: 'admin',
-      unit: 'SDM & Umum',
+      unit: 'GAGS',
       area: 'Gedung Administrasi',
       intern_id: 'ADM-001',
-      institution: 'PT Angkasa Pura Indonesia',
+      institution: 'Sultan Syarif Kasim II Airport',
       period_start: '2026-01-01',
       period_end: '2026-12-31',
       pic: null,
@@ -35,7 +35,7 @@ const MOCK_USERS = [
       unit: 'IT & Teknologi',
       area: 'Terminal 2',
       intern_id: 'MGG-2026-001',
-      institution: 'PT Angkasa Pura Indonesia',
+      institution: 'Universitas Riau',
       period_start: '2026-07-01',
       period_end: '2026-09-30',
       pic: 'Pak Rudi',
@@ -45,7 +45,7 @@ const MOCK_USERS = [
   },
   {
     id: 'pic-001',
-    email: 'pic@ipas.id',
+    email: 'pic@internpass.id',
     password: 'pic123',
     profile: {
       id: 'pic-001',
@@ -54,7 +54,7 @@ const MOCK_USERS = [
       unit: 'IT & Teknologi',
       area: 'Terminal 2',
       intern_id: 'PIC-001',
-      institution: 'PT Angkasa Pura Indonesia',
+      institution: 'Sultan Syarif Kasim II Airport',
       period_start: '2026-01-01',
       period_end: '2026-12-31',
       pic: null,
@@ -168,11 +168,92 @@ export function AuthProvider({ children }) {
     return allUsers.find((u) => u.profile.qr_code === qrCode)
   }
 
+  // Import batch interns dari data sheet (dipanggil oleh admin)
+  // data: array of { name, email, unit, area, period_start, period_end, pic, institution }
+  const importInterns = (rows) => {
+    const allUsers = [...MOCK_USERS, ...registeredUsers]
+    const results = { added: 0, skipped: 0, errors: [] }
+
+    const toAdd = []
+    rows.forEach((row, idx) => {
+      const lineNo = idx + 1
+      if (!row.name || !row.email) {
+        results.errors.push(`Baris ${lineNo}: nama dan email wajib diisi.`)
+        results.skipped++
+        return
+      }
+      const exists = [...allUsers, ...toAdd].find((u) => u.email === row.email)
+      if (exists) {
+        results.errors.push(`Baris ${lineNo}: email ${row.email} sudah terdaftar.`)
+        results.skipped++
+        return
+      }
+      const newId = `intern-${Date.now()}-${idx}`
+      const internId = `MGG-2026-${String(allUsers.length + toAdd.length + 1).padStart(3, '0')}`
+      // Password default: 6 digit terakhir intern_id atau "intern123"
+      const defaultPassword = internId.slice(-6).replace('-', '') || 'intern123'
+      toAdd.push({
+        id: newId,
+        email: row.email,
+        password: defaultPassword,
+        profile: {
+          id: newId,
+          name: row.name,
+          role: 'intern',
+          unit: row.unit || '',
+          area: row.area || '',
+          intern_id: internId,
+          institution: row.institution || 'Sultan Syarif Kasim II Airport',
+          period_start: row.period_start || '',
+          period_end: row.period_end || '',
+          pic: row.pic || '',
+          qr_code: null,
+          avatar: null,
+          imported_password: defaultPassword, // ditampilkan sekali di UI
+        },
+      })
+      results.added++
+    })
+
+    if (toAdd.length > 0) {
+      const updated = [...registeredUsers, ...toAdd]
+      setRegisteredUsers(updated)
+      localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
+    }
+
+    return { ...results, importedUsers: toAdd }
+  }
+
+  // Hapus intern dari registeredUsers (tidak bisa hapus MOCK_USERS)
+  const deleteIntern = (userId) => {
+    const updated = registeredUsers.filter((u) => u.id !== userId)
+    setRegisteredUsers(updated)
+    localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
+  }
+
+  // Update data profil intern
+  const updateIntern = (userId, updatedProfile) => {
+    // Cek apakah ada di MOCK_USERS — kalau ada, update langsung di state
+    const isMock = MOCK_USERS.find((u) => u.id === userId)
+    if (isMock) {
+      Object.assign(isMock.profile, updatedProfile)
+      if (user?.id === userId) setProfile({ ...profile, ...updatedProfile })
+      return
+    }
+    const updated = registeredUsers.map((u) =>
+      u.id === userId ? { ...u, profile: { ...u.profile, ...updatedProfile } } : u
+    )
+    setRegisteredUsers(updated)
+    localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
+    if (user?.id === userId) setProfile({ ...profile, ...updatedProfile })
+  }
+
   return (
     <AuthContext.Provider value={{
       user, profile, loading,
       login, register, logout,
       getAllInterns, updateQrCode, findByQrCode,
+      importInterns, deleteIntern, updateIntern,
     }}>
       {children}
     </AuthContext.Provider>

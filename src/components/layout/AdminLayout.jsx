@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Plane, LayoutDashboard, Users, QrCode, ClipboardList,
-  ShieldCheck, Settings, Download, Moon, Sun, LogOut, Menu, X, ChevronRight
+  ShieldCheck, Settings, Download, Upload, Moon, Sun, LogOut, Menu, X, ChevronRight
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useAuthStore } from '../../store/useAuthStore'
@@ -11,6 +11,7 @@ import { useToast } from '../ui/Toast'
 const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
   { to: '/admin/interns', icon: Users, label: 'Data Magang' },
+  { to: '/admin/import', icon: Upload, label: 'Import Data' },
   { to: '/admin/qr-register', icon: QrCode, label: 'Registrasi QR' },
   { to: '/admin/attendance', icon: ClipboardList, label: 'Data Kehadiran' },
   { to: '/admin/verification', icon: ShieldCheck, label: 'Verifikasi' },
@@ -54,7 +55,7 @@ export default function AdminLayout({ children }) {
             <Plane size={18} className="text-gray-900" />
           </div>
           <div>
-            <p className="text-sm font-bold text-gray-900 dark:text-white">IPAS</p>
+            <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">INTERN-PASS</p>
             <p className="text-xs text-gray-400">Admin Panel</p>
           </div>
           <button
@@ -115,8 +116,8 @@ export default function AdminLayout({ children }) {
             <Menu size={20} />
           </button>
           <div className="flex-1">
-            <p className="text-sm font-semibold text-gray-900 dark:text-white">PT Angkasa Pura Indonesia</p>
-            <p className="text-xs text-gray-400 hidden sm:block">Sistem Absensi Magang</p>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">Sultan Syarif Kasim II Airport</p>
+            <p className="text-xs text-gray-400 hidden sm:block">INTERN-PASS · Unit GAGS</p>
           </div>
           <button onClick={toggleDarkMode}
             className="hidden lg:flex p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400">

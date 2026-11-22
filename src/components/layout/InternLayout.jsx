@@ -34,8 +34,8 @@ export default function InternLayout({ children }) {
               <Plane size={16} className="text-gray-900" />
             </div>
             <div>
-              <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">IPAS</p>
-              <p className="text-xs text-gray-400 leading-tight hidden sm:block">Sistem Absensi Magang</p>
+              <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">INTERN-PASS</p>
+              <p className="text-xs text-gray-400 leading-tight hidden sm:block">Unit GAGS · SSK II</p>
             </div>
           </div>
 

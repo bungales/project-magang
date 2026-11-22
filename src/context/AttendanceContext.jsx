@@ -21,7 +21,7 @@ export function AttendanceProvider({ children }) {
     return attendances.find((a) => a.user_id === userId && a.date === today) || null
   }
 
-  const clockIn = ({ user, profile, shift, method, reason, reason_detail, input_by }) => {
+  const clockIn = ({ user, profile, shift, method, reason, reason_detail, input_by, clock_in_photo }) => {
     const now = getJakartaTime()
     const today = getTodayString()
     const existing = getTodayRecord(profile.id)
@@ -46,6 +46,8 @@ export function AttendanceProvider({ children }) {
       early_leave_detail: null,
       verification_status: 'pending',
       input_by: input_by || profile.name,
+      clock_in_photo: clock_in_photo || null,
+      attendance_type: 'hadir', // 'hadir' | 'sakit' | 'izin'
       created_at: now.toISOString(),
     }
 

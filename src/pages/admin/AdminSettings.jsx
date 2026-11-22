@@ -7,7 +7,7 @@ export default function AdminSettings() {
   const toast = useToast()
   const [settings, setSettings] = useState({
     company_name: 'PT Angkasa Pura Indonesia',
-    system_name: 'IPAS - Intern Presence & Activity System',
+    system_name: 'INTERN-PASS - Internship Presence & Attendance Scanning System',
     timezone: 'Asia/Jakarta',
     late_tolerance: 15,
     auto_approve: false,
@@ -27,7 +27,7 @@ export default function AdminSettings() {
     <div className="space-y-6 animate-fade-in max-w-2xl">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Pengaturan Sistem</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Konfigurasi sistem absensi IPAS</p>
+        <p className="text-sm text-gray-500 mt-0.5">Konfigurasi sistem absensi INTERN-PASS</p>
       </div>
 
       {/* General settings */}

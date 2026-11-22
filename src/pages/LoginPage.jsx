@@ -4,6 +4,7 @@ import { Eye, EyeOff, LogIn, Plane } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
+import bgAirport from '../assets/bg-2-bandara-malam.svg'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -18,7 +19,7 @@ export default function LoginPage() {
     setError('')
     const result = await login(form.email, form.password)
     if (result.success) {
-      toast.success('Login berhasil! Selamat datang di IPAS.')
+      toast.success('Login berhasil! Selamat datang di INTERN-PASS.')
       if (result.profile.role === 'admin') navigate('/admin')
       else navigate('/intern')
     } else {
@@ -27,22 +28,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-primary-900 to-primary-800 flex items-center justify-center p-4">
-      {/* Background decoration */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-white/5 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-white/5 rounded-full blur-3xl" />
-      </div>
+    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+      {/* Background image */}
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: `url(${bgAirport})` }}
+      />
+      {/* Overlay gelap agar form tetap terbaca */}
+      <div className="absolute inset-0 bg-black/40" />
 
-      <div className="w-full max-w-md animate-slide-up">
+      <div className="w-full max-w-md animate-slide-up relative z-10">
         {/* Logo & Title */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-500/20 rounded-2xl backdrop-blur-sm mb-4 border border-primary-400/30">
             <Plane size={30} className="text-primary-400" />
           </div>
-          <h1 className="text-3xl font-bold text-white">IPAS</h1>
-          <p className="text-primary-300 text-sm mt-1">Intern Presence & Activity System</p>
-          <p className="text-primary-400 text-xs mt-1">PT Angkasa Pura Indonesia</p>
+          <h1 className="text-3xl font-bold text-white">INTERN-PASS</h1>
+          <p className="text-primary-300 text-sm mt-1">Internship Presence & Attendance Scanning System</p>
+          <p className="text-primary-400 text-xs mt-1">Sultan Syarif Kasim II Airport</p>
         </div>
 
         {/* Card */}
@@ -114,7 +117,7 @@ export default function LoginPage() {
           <div className="grid grid-cols-3 gap-2 text-xs text-primary-400">
             <div>
               <p className="font-medium text-primary-200">Admin</p>
-              <p>admin@ipas.id</p>
+              <p>admin@internpass.id</p>
               <p>admin123</p>
             </div>
             <div>
@@ -124,7 +127,7 @@ export default function LoginPage() {
             </div>
             <div>
               <p className="font-medium text-primary-200">PIC</p>
-              <p>pic@ipas.id</p>
+              <p>pic@internpass.id</p>
               <p>pic123</p>
             </div>
           </div>
