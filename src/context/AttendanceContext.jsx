@@ -1,0 +1,134 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+import { getTodayString, getJakartaTime } from '../lib/utils'
+
+const AttendanceContext = createContext(null)
+
+const STORAGE_KEY = 'ipas-attendance-data'
+
+export function AttendanceProvider({ children }) {
+  const [attendances, setAttendances] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return saved ? JSON.parse(saved) : []
+  })
+
+  const save = (data) => {
+    setAttendances(data)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  }
+
+  const getTodayRecord = (userId) => {
+    const today = getTodayString()
+    return attendances.find((a) => a.user_id === userId && a.date === today) || null
+  }
+
+  const clockIn = ({ user, profile, shift, method, reason, reason_detail, input_by }) => {
+    const now = getJakartaTime()
+    const today = getTodayString()
+    const existing = getTodayRecord(profile.id)
+    if (existing && existing.clock_in) return { success: false, error: 'Anda sudah Clock In hari ini.' }
+
+    const record = {
+      id: `ATT-${Date.now()}`,
+      user_id: profile.id,
+      user_name: profile.name,
+      unit: profile.unit,
+      area: profile.area,
+      date: today,
+      shift,
+      clock_in: now.toISOString(),
+      clock_out: null,
+      method,
+      clock_in_status: reason ? 'late' : 'ontime',
+      clock_out_status: null,
+      late_reason: reason || null,
+      late_reason_detail: reason_detail || null,
+      early_leave_reason: null,
+      early_leave_detail: null,
+      verification_status: 'pending',
+      input_by: input_by || profile.name,
+      created_at: now.toISOString(),
+    }
+
+    const updated = [record, ...attendances]
+    save(updated)
+    return { success: true, record }
+  }
+
+  const clockOut = ({ userId, shift, reason, reason_detail, status }) => {
+    const now = getJakartaTime()
+    const today = getTodayString()
+    const record = getTodayRecord(userId)
+
+    if (!record) return { success: false, error: 'Anda belum Clock In hari ini.' }
+    if (record.clock_out) return { success: false, error: 'Anda sudah Clock Out hari ini.' }
+
+    const updated = attendances.map((a) => {
+      if (a.id === record.id) {
+        return {
+          ...a,
+          clock_out: now.toISOString(),
+          clock_out_status: status,
+          early_leave_reason: reason || null,
+          early_leave_detail: reason_detail || null,
+        }
+      }
+      return a
+    })
+
+    save(updated)
+    return { success: true, record: updated.find((a) => a.id === record.id) }
+  }
+
+  const updateVerification = (id, status) => {
+    const updated = attendances.map((a) =>
+      a.id === id ? { ...a, verification_status: status } : a
+    )
+    save(updated)
+  }
+
+  const deleteRecord = (id) => {
+    const updated = attendances.filter((a) => a.id !== id)
+    save(updated)
+  }
+
+  const getFilteredAttendances = ({ name, unit, date, shift, status }) => {
+    return attendances.filter((a) => {
+      if (name && !a.user_name.toLowerCase().includes(name.toLowerCase())) return false
+      if (unit && a.unit !== unit) return false
+      if (date && a.date !== date) return false
+      if (shift && a.shift !== shift) return false
+      if (status && a.verification_status !== status) return false
+      return true
+    })
+  }
+
+  const getStats = () => {
+    const today = getTodayString()
+    const todayData = attendances.filter((a) => a.date === today)
+    return {
+      total: attendances.length,
+      today: todayData.length,
+      ontime: todayData.filter((a) => a.clock_in_status === 'ontime').length,
+      late: todayData.filter((a) => a.clock_in_status === 'late').length,
+      overtime: todayData.filter((a) => a.clock_out_status === 'overtime').length,
+      pending: attendances.filter((a) => a.verification_status === 'pending').length,
+    }
+  }
+
+  return (
+    <AttendanceContext.Provider value={{
+      attendances,
+      getTodayRecord,
+      clockIn,
+      clockOut,
+      updateVerification,
+      deleteRecord,
+      getFilteredAttendances,
+      getStats,
+    }}>
+      {children}
+    </AttendanceContext.Provider>
+  )
+}
+
+export const useAttendance = () => useContext(AttendanceContext)
