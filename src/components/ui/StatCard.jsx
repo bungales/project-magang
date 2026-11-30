@@ -1,25 +1,41 @@
-import { cn } from '../../lib/utils'
-
-export default function StatCard({ title, value, icon: Icon, color = 'blue', subtitle }) {
-  const colors = {
-    blue: 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400',
-    green: 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400',
-    yellow: 'bg-yellow-50 dark:bg-yellow-900/20 text-yellow-600 dark:text-yellow-400',
-    red: 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400',
-    purple: 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400',
+export default function StatCard({ title, value, icon: Icon, color = 'default', subtitle }) {
+  // Semua stat card pakai palette 3 warna
+  // Hanya icon background yang membedakan lewat opacity teagreen
+  const iconBg = {
+    blue:   'rgba(204,213,174,0.5)',
+    green:  'rgba(204,213,174,0.5)',
+    yellow: 'rgba(233,237,201,0.8)',
+    red:    'rgba(204,213,174,0.5)',
+    purple: 'rgba(204,213,174,0.5)',
+    default:'rgba(204,213,174,0.5)',
   }
 
   return (
-    <div className="card p-5 hover:shadow-md transition-shadow duration-200">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">{title}</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{value}</p>
-          {subtitle && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{subtitle}</p>}
+    <div
+      className="rounded-2xl p-5 hover:shadow-md transition-shadow duration-200"
+      style={{
+        backgroundColor: 'var(--white)',
+        border: '1.5px solid var(--beige)',
+      }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium leading-snug" style={{ color: 'var(--muted)' }}>
+            {title}
+          </p>
+          <p className="text-3xl font-bold mt-1 leading-none" style={{ color: 'var(--text)' }}>
+            {value}
+          </p>
+          {subtitle && (
+            <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>{subtitle}</p>
+          )}
         </div>
         {Icon && (
-          <div className={cn('p-3 rounded-xl', colors[color])}>
-            <Icon size={22} />
+          <div
+            className="p-3 rounded-xl shrink-0"
+            style={{ backgroundColor: iconBg[color] || iconBg.default }}
+          >
+            <Icon size={22} style={{ color: 'var(--text)' }} />
           </div>
         )}
       </div>

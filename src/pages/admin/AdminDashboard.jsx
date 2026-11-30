@@ -33,17 +33,17 @@ export default function AdminDashboard() {
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard title="Total Anak Magang" value={interns.length} icon={Users} color="blue" subtitle="Terdaftar" />
-        <StatCard title="Hadir Hari Ini" value={stats.today} icon={Calendar} color="green" subtitle="Sudah absen" />
-        <StatCard title="Tepat Waktu" value={stats.ontime} icon={CheckCircle} color="green" subtitle="Hari ini" />
-        <StatCard title="Terlambat" value={stats.late} icon={AlertCircle} color="yellow" subtitle="Hari ini" />
-        <StatCard title="Lembur" value={stats.overtime} icon={TrendingUp} color="purple" subtitle="Hari ini" />
-        <StatCard title="Perlu Verifikasi" value={stats.pending} icon={Clock} color="red" subtitle="Menunggu" />
+        <StatCard title="Total Anak Magang" value={interns.length} icon={Users}        color="blue"   subtitle="Terdaftar" />
+        <StatCard title="Hadir Hari Ini"    value={stats.today}   icon={Calendar}      color="green"  subtitle="Sudah absen" />
+        <StatCard title="Tepat Waktu"       value={stats.ontime}  icon={CheckCircle}   color="green"  subtitle="Hari ini" />
+        <StatCard title="Terlambat"         value={stats.late}    icon={AlertCircle}   color="yellow" subtitle="Hari ini" />
+        <StatCard title="Lembur"            value={stats.overtime}icon={TrendingUp}    color="purple" subtitle="Hari ini" />
+        <StatCard title="Perlu Verifikasi"  value={stats.pending} icon={Clock}         color="red"    subtitle="Menunggu" />
       </div>
 
       {/* Recent attendance */}
-      <div className="card p-5">
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Absensi Terbaru Hari Ini</h2>
+      <div className="rounded-2xl p-5 border shadow-sm" style={{ backgroundColor: '#FFFFFF', borderColor: '#E9EDC9' }}>
+        <h2 className="text-sm font-bold mb-4" style={{ color: '#5C3A1E' }}>Absensi Terbaru Hari Ini</h2>
         {todayRecords.length === 0 ? (
           <div className="text-center py-8">
             <Calendar size={40} className="mx-auto text-gray-200 dark:text-gray-600 mb-2" />
@@ -98,10 +98,11 @@ export default function AdminDashboard() {
         {Object.entries(SHIFTS).map(([key, s]) => {
           const count = attendances.filter((a) => a.shift === key && a.date === now.toISOString().slice(0, 10)).length
           return (
-            <div key={key} className="card p-4">
-              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{s.label}</p>
-              <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">{count}</p>
-              <p className="text-xs text-gray-400 font-mono">{s.clockIn} – {s.clockOut}</p>
+            <div key={key} className="rounded-2xl p-4 border shadow-sm"
+              style={{ backgroundColor: '#FFFFFF', borderColor: '#E9EDC9' }}>
+              <p className="text-xs font-bold" style={{ color: '#9A6F3F' }}>{s.label}</p>
+              <p className="text-2xl font-bold mt-1" style={{ color: '#3D2210' }}>{count}</p>
+              <p className="text-xs font-mono mt-0.5" style={{ color: '#9A7A5A' }}>{s.clockIn} – {s.clockOut}</p>
             </div>
           )
         })}

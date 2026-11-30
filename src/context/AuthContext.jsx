@@ -3,7 +3,10 @@ import { useAuthStore } from '../store/useAuthStore'
 
 const AuthContext = createContext(null)
 
-// Mock users for demo (frontend only)
+// ── Kunci localStorage ────────────────────────────────────────
+const INSTITUTIONS_KEY = 'ipas-institutions'
+
+// Mock users — hanya untuk keperluan development/testing internal
 const MOCK_USERS = [
   {
     id: 'admin-001',
@@ -17,6 +20,7 @@ const MOCK_USERS = [
       area: 'Gedung Administrasi',
       intern_id: 'ADM-001',
       institution: 'Sultan Syarif Kasim II Airport',
+      institution_name: 'Sultan Syarif Kasim II Airport',
       period_start: '2026-01-01',
       period_end: '2026-12-31',
       pic: null,
@@ -36,6 +40,7 @@ const MOCK_USERS = [
       area: 'Terminal 2',
       intern_id: 'MGG-2026-001',
       institution: 'Universitas Riau',
+      institution_name: 'Universitas Riau',
       period_start: '2026-07-01',
       period_end: '2026-09-30',
       pic: 'Pak Rudi',
@@ -55,6 +60,7 @@ const MOCK_USERS = [
       area: 'Terminal 2',
       intern_id: 'PIC-001',
       institution: 'Sultan Syarif Kasim II Airport',
+      institution_name: 'Sultan Syarif Kasim II Airport',
       period_start: '2026-01-01',
       period_end: '2026-12-31',
       pic: null,
@@ -67,23 +73,34 @@ const MOCK_USERS = [
 export function AuthProvider({ children }) {
   const { user, profile, setUser, setProfile, logout: storeLogout, initDarkMode } = useAuthStore()
   const [loading, setLoading] = useState(false)
+
   const [registeredUsers, setRegisteredUsers] = useState(() => {
     const saved = localStorage.getItem('ipas-registered-users')
     return saved ? JSON.parse(saved) : []
   })
 
+  // ── State master institusi / blacklist ───────────────────
+  const [institutions, setInstitutions] = useState(() => {
+    const saved = localStorage.getItem(INSTITUTIONS_KEY)
+    return saved ? JSON.parse(saved) : []
+  })
+
+  const saveInstitutions = (data) => {
+    setInstitutions(data)
+    localStorage.setItem(INSTITUTIONS_KEY, JSON.stringify(data))
+  }
+
   useEffect(() => {
     initDarkMode()
   }, [])
 
+  // ── Auth ─────────────────────────────────────────────────
   const login = async (email, password) => {
     setLoading(true)
     await new Promise((r) => setTimeout(r, 800))
 
     const allUsers = [...MOCK_USERS, ...registeredUsers]
-    const found = allUsers.find(
-      (u) => u.email === email && u.password === password
-    )
+    const found = allUsers.find((u) => u.email === email && u.password === password)
 
     setLoading(false)
     if (found) {
@@ -119,7 +136,8 @@ export function AuthProvider({ children }) {
         unit: data.unit,
         area: data.area,
         intern_id: internId,
-        institution: 'PT Angkasa Pura Indonesia',
+        institution: data.institution || data.institution_name || '',
+        institution_name: data.institution_name || data.institution || '',
         period_start: data.period_start,
         period_end: data.period_end,
         pic: data.pic,
@@ -139,6 +157,7 @@ export function AuthProvider({ children }) {
     storeLogout()
   }
 
+  // ── Intern helpers ────────────────────────────────────────
   const getAllInterns = () => {
     const allUsers = [...MOCK_USERS, ...registeredUsers]
     return allUsers
@@ -151,11 +170,8 @@ export function AuthProvider({ children }) {
     const found = allUsers.find((u) => u.id === userId)
     if (found) {
       found.profile.qr_code = qrCode
-      if (user?.id === userId) {
-        setProfile({ ...profile, qr_code: qrCode })
-      }
+      if (user?.id === userId) setProfile({ ...profile, qr_code: qrCode })
     }
-    // update in registeredUsers
     const updated = registeredUsers.map((u) =>
       u.id === userId ? { ...u, profile: { ...u.profile, qr_code: qrCode } } : u
     )
@@ -168,13 +184,14 @@ export function AuthProvider({ children }) {
     return allUsers.find((u) => u.profile.qr_code === qrCode)
   }
 
-  // Import batch interns dari data sheet (dipanggil oleh admin)
-  // data: array of { name, email, unit, area, period_start, period_end, pic, institution }
+  // ── Import batch dari CSV/Excel (dipanggil admin GAGS) ───
   const importInterns = (rows) => {
     const allUsers = [...MOCK_USERS, ...registeredUsers]
     const results = { added: 0, skipped: 0, errors: [] }
 
     const toAdd = []
+    const newInstitutionNames = new Set()
+
     rows.forEach((row, idx) => {
       const lineNo = idx + 1
       if (!row.name || !row.email) {
@@ -190,8 +207,10 @@ export function AuthProvider({ children }) {
       }
       const newId = `intern-${Date.now()}-${idx}`
       const internId = `MGG-2026-${String(allUsers.length + toAdd.length + 1).padStart(3, '0')}`
-      // Password default: 6 digit terakhir intern_id atau "intern123"
       const defaultPassword = internId.slice(-6).replace('-', '') || 'intern123'
+      const institutionName = row.institution || ''
+      if (institutionName) newInstitutionNames.add(institutionName)
+
       toAdd.push({
         id: newId,
         email: row.email,
@@ -203,13 +222,14 @@ export function AuthProvider({ children }) {
           unit: row.unit || '',
           area: row.area || '',
           intern_id: internId,
-          institution: row.institution || 'Sultan Syarif Kasim II Airport',
+          institution: institutionName,
+          institution_name: institutionName,
           period_start: row.period_start || '',
           period_end: row.period_end || '',
           pic: row.pic || '',
           qr_code: null,
           avatar: null,
-          imported_password: defaultPassword, // ditampilkan sekali di UI
+          imported_password: defaultPassword,
         },
       })
       results.added++
@@ -221,19 +241,37 @@ export function AuthProvider({ children }) {
       localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
     }
 
+    // Daftarkan nama institusi baru ke tabel master
+    if (newInstitutionNames.size > 0) {
+      const current = [...institutions]
+      let changed = false
+      newInstitutionNames.forEach((name) => {
+        if (!current.find((i) => i.name === name)) {
+          current.push({
+            id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name,
+            status: 'aktif',
+            rejection_count: 0,
+            blacklisted_at: null,
+            blacklist_reason: null,
+            created_at: new Date().toISOString(),
+          })
+          changed = true
+        }
+      })
+      if (changed) saveInstitutions(current)
+    }
+
     return { ...results, importedUsers: toAdd }
   }
 
-  // Hapus intern dari registeredUsers (tidak bisa hapus MOCK_USERS)
   const deleteIntern = (userId) => {
     const updated = registeredUsers.filter((u) => u.id !== userId)
     setRegisteredUsers(updated)
     localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
   }
 
-  // Update data profil intern
   const updateIntern = (userId, updatedProfile) => {
-    // Cek apakah ada di MOCK_USERS — kalau ada, update langsung di state
     const isMock = MOCK_USERS.find((u) => u.id === userId)
     if (isMock) {
       Object.assign(isMock.profile, updatedProfile)
@@ -248,12 +286,125 @@ export function AuthProvider({ children }) {
     if (user?.id === userId) setProfile({ ...profile, ...updatedProfile })
   }
 
+  // ── Manajemen Institusi / Blacklist ──────────────────────
+
+  /** Ambil semua institusi dari state master */
+  const getInstitutions = () => institutions
+
+  /**
+   * Cari institusi berdasarkan nama (case-insensitive).
+   * Jika tidak ada dan createIfMissing=true, buat baru dengan status 'aktif'.
+   */
+  const findOrCreateInstitution = (name, createIfMissing = true) => {
+    const trimmed = name.trim()
+    const found = institutions.find(
+      (i) => i.name.toLowerCase() === trimmed.toLowerCase()
+    )
+    if (found) return found
+    if (!createIfMissing) return null
+
+    const newInst = {
+      id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: trimmed,
+      status: 'aktif',
+      rejection_count: 0,
+      blacklisted_at: null,
+      blacklist_reason: null,
+      created_at: new Date().toISOString(),
+    }
+    saveInstitutions([...institutions, newInst])
+    return newInst
+  }
+
+  /** Cek apakah sebuah institusi sedang berstatus blacklist */
+  const isBlacklisted = (institutionName) => {
+    if (!institutionName) return false
+    const inst = institutions.find(
+      (i) => i.name.toLowerCase() === institutionName.trim().toLowerCase()
+    )
+    return inst?.status === 'blacklist'
+  }
+
+  /**
+   * Picu blacklist pada institusi tertentu.
+   * Dipanggil otomatis dari AttendanceContext saat penolakan ke-4+.
+   * @returns {{ triggered: boolean, institution: object|null }}
+   */
+  const triggerBlacklist = (institutionName, reason = 'Akumulasi penolakan absensi > 3 kali') => {
+    if (!institutionName) return { triggered: false, institution: null }
+
+    const current = [...institutions]
+    const idx = current.findIndex(
+      (i) => i.name.toLowerCase() === institutionName.trim().toLowerCase()
+    )
+
+    if (idx === -1) {
+      // Belum ada di master — buat baru langsung blacklist
+      const newInst = {
+        id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: institutionName.trim(),
+        status: 'blacklist',
+        rejection_count: 1,
+        blacklisted_at: new Date().toISOString(),
+        blacklist_reason: reason,
+        created_at: new Date().toISOString(),
+      }
+      saveInstitutions([...current, newInst])
+      return { triggered: true, institution: newInst }
+    }
+
+    if (current[idx].status === 'blacklist') {
+      // Sudah blacklist — update counter saja
+      current[idx] = {
+        ...current[idx],
+        rejection_count: (current[idx].rejection_count || 0) + 1,
+      }
+      saveInstitutions(current)
+      return { triggered: false, institution: current[idx] }
+    }
+
+    // Belum blacklist — blacklist sekarang
+    current[idx] = {
+      ...current[idx],
+      status: 'blacklist',
+      rejection_count: (current[idx].rejection_count || 0) + 1,
+      blacklisted_at: new Date().toISOString(),
+      blacklist_reason: reason,
+    }
+    saveInstitutions(current)
+    return { triggered: true, institution: current[idx] }
+  }
+
+  /**
+   * Cabut blacklist secara manual oleh admin.
+   * @returns {{ success: boolean }}
+   */
+  const revokeBlacklist = (institutionName) => {
+    const current = [...institutions]
+    const idx = current.findIndex(
+      (i) => i.name.toLowerCase() === institutionName.trim().toLowerCase()
+    )
+    if (idx === -1) return { success: false }
+
+    current[idx] = {
+      ...current[idx],
+      status: 'aktif',
+      blacklisted_at: null,
+      blacklist_reason: null,
+    }
+    saveInstitutions(current)
+    return { success: true }
+  }
+
   return (
     <AuthContext.Provider value={{
       user, profile, loading,
       login, register, logout,
       getAllInterns, updateQrCode, findByQrCode,
       importInterns, deleteIntern, updateIntern,
+      // Institusi
+      getInstitutions, findOrCreateInstitution,
+      isBlacklisted, triggerBlacklist, revokeBlacklist,
     }}>
       {children}
     </AuthContext.Provider>

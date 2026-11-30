@@ -1,21 +1,31 @@
 import { cn } from '../../lib/utils'
 
+// Status badge tetap pakai warna sistem agar makna terbaca jelas
+// (hijau = disetujui, merah = ditolak, kuning = peringatan, dll)
+// Badge netral (gray) pakai palette
 const variants = {
-  green: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-  yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-  blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-  gray: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-  red: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-  purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+  green:  'bg-green-100  text-green-800',
+  yellow: 'bg-amber-100  text-amber-800',
+  blue:   'bg-sky-100    text-sky-800',
+  red:    'bg-red-100    text-red-800',
+  purple: 'bg-violet-100 text-violet-800',
+  gray:   '',   // pakai inline style
 }
 
 export default function Badge({ color = 'gray', children, className }) {
+  const isGray = color === 'gray'
   return (
-    <span className={cn(
-      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-      variants[color],
-      className
-    )}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold',
+        !isGray && variants[color],
+        className
+      )}
+      style={isGray
+        ? { backgroundColor: 'var(--beige)', color: 'var(--text)' }
+        : undefined
+      }
+    >
       {children}
     </span>
   )

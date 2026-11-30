@@ -1,65 +1,128 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ── 3 token warna utama ─────────────────────────────────────── */
+:root {
+  --cornsilk:  #FEFAE0;   /* background halaman — paling terang */
+  --beige:     #E9EDC9;   /* card, sidebar, header — tengah     */
+  --teagreen:  #CCD5AE;   /* tombol, border aktif — paling gelap */
+  --teahover:  #B8C99A;   /* hover teagreen                      */
+  --text:      #3D2A14;   /* teks utama — coklat tua             */
+  --muted:     #6B5B45;   /* teks sekunder                       */
+  --white:     #FFFFFF;   /* putih murni untuk card & input      */
+}
+
+/* ── Dark mode tokens ────────────────────────────────────────── */
+.dark {
+  --cornsilk:  #2A2016;
+  --beige:     #352A18;
+  --teagreen:  #4A3D28;
+  --teahover:  #5A4D38;
+  --text:      #FEFAE0;
+  --muted:     #C8BB9A;
+  --white:     #3A2E1C;
+}
+
 @layer base {
+  html { font-size: 16px; }
+
   body {
-    @apply bg-gray-50 text-gray-900 font-sans;
+    @apply font-sans antialiased;
+    background-color: var(--cornsilk);
+    color: var(--text);
   }
-  body.dark {
-    @apply bg-gray-950 text-gray-100;
+
+  h1, h2, h3, h4 {
+    color: var(--text);
+    font-weight: 700;
   }
 }
 
 @layer components {
+
+  /* ── Tombol utama — teagreen ─────────────────────────────── */
   .btn-primary {
-    @apply bg-primary-600 hover:bg-primary-700 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply font-semibold px-5 py-2.5 rounded-xl transition-all duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-95;
+    background-color: var(--teagreen);
+    color: var(--text);
+    border: 1.5px solid var(--teahover);
   }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--teahover);
+  }
+
+  /* ── Tombol sekunder — beige ─────────────────────────────── */
   .btn-secondary {
-    @apply bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-medium px-4 py-2 rounded-lg transition-all duration-200;
+    @apply font-medium px-4 py-2 rounded-xl transition-all duration-200
+           active:scale-95 text-sm;
+    background-color: var(--beige);
+    color: var(--text);
+    border: 1.5px solid var(--teagreen);
   }
+  .btn-secondary:hover {
+    background-color: var(--teagreen);
+  }
+
+  /* ── Tombol bahaya — merah (satu-satunya warna di luar 3) ── */
   .btn-danger {
-    @apply bg-red-500 hover:bg-red-600 text-white font-medium px-4 py-2 rounded-lg transition-all duration-200;
+    @apply bg-red-500 hover:bg-red-600 text-white font-semibold px-4 py-2.5
+           rounded-xl transition-all duration-200 active:scale-95;
   }
+
+  /* ── Input field ─────────────────────────────────────────── */
   .input-field {
-    @apply w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 placeholder-gray-400;
+    @apply w-full px-4 py-3 rounded-xl transition-all duration-200
+           focus:outline-none;
+    background-color: var(--white);
+    border: 1.5px solid var(--teagreen);
+    color: var(--text);
+    font-size: 0.95rem;
   }
+  .input-field::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+  .input-field:focus {
+    border-color: var(--teagreen);
+    box-shadow: 0 0 0 3px rgba(204, 213, 174, 0.45);
+  }
+
+  /* ── Card ────────────────────────────────────────────────── */
   .card {
-    @apply bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700;
+    @apply rounded-2xl shadow-sm;
+    background-color: var(--white);
+    border: 1.5px solid var(--beige);
   }
+
+  /* ── Label ───────────────────────────────────────────────── */
   .label {
-    @apply text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block;
+    @apply text-sm font-semibold mb-1.5 block;
+    color: var(--text);
   }
-  .badge-green {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400;
-  }
-  .badge-yellow {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400;
-  }
-  .badge-blue {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400;
-  }
+
+  /* ── Badge ───────────────────────────────────────────────── */
+  /* Status badge tetap pakai warna sistem (merah/hijau/kuning)
+     agar makna status tetap terbaca jelas */
+  .badge-green  { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100  text-green-800; }
+  .badge-yellow { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100  text-amber-800; }
+  .badge-blue   { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100    text-sky-800; }
+  .badge-red    { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100    text-red-800; }
+  .badge-purple { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-100 text-violet-800; }
+
+  /* Badge netral — pakai palette */
   .badge-gray {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300;
-  }
-  .badge-red {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400;
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold;
+    background-color: var(--beige);
+    color: var(--text);
   }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  @apply bg-gray-100 dark:bg-gray-800;
-}
-::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 dark:bg-gray-600 rounded-full;
-}
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-400 dark:bg-gray-500;
-}
+/* ── Scrollbar ───────────────────────────────────────────────── */
+::-webkit-scrollbar       { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--cornsilk); }
+::-webkit-scrollbar-thumb { background: var(--teagreen); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--teahover); }

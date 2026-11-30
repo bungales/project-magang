@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ClipboardEdit, QrCode, Clock, Info } from 'lucide-react'
+import { ClipboardEdit, QrCode, Info } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { formatDate, getJakartaTime } from '../../lib/utils'
 import ManualAttendance from '../../components/attendance/ManualAttendance'
@@ -8,17 +8,19 @@ import QrAttendance from '../../components/attendance/QrAttendance'
 export default function InternHome() {
   const { profile } = useAuth()
   const [method, setMethod] = useState(null)
-
   const now = getJakartaTime()
 
   if (method === 'manual') {
     return (
       <div className="py-5 space-y-4">
-        <button onClick={() => setMethod(null)}
-          className="text-sm text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1">
+        <button
+          onClick={() => setMethod(null)}
+          className="text-sm font-semibold hover:underline flex items-center gap-1"
+          style={{ color: 'var(--muted)' }}
+        >
           ← Kembali
         </button>
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white">Input Manual</h2>
+        <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>Input Manual</h2>
         <ManualAttendance inputBy={profile.name} />
       </div>
     )
@@ -27,11 +29,14 @@ export default function InternHome() {
   if (method === 'qr') {
     return (
       <div className="py-5 space-y-4">
-        <button onClick={() => setMethod(null)}
-          className="text-sm text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1">
+        <button
+          onClick={() => setMethod(null)}
+          className="text-sm font-semibold hover:underline flex items-center gap-1"
+          style={{ color: 'var(--muted)' }}
+        >
           ← Kembali
         </button>
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white">Scan QR Code</h2>
+        <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>Scan QR Code</h2>
         <QrAttendance />
       </div>
     )
@@ -39,88 +44,145 @@ export default function InternHome() {
 
   return (
     <div className="py-5 space-y-5 animate-fade-in">
-      {/* Greeting */}
-      <div className="card p-5 bg-gradient-to-br from-primary-500 to-primary-700 text-gray-900 border-0">
-        <p className="text-gray-700 text-sm">Selamat datang,</p>
-        <p className="text-xl font-bold mt-0.5 text-gray-900">{profile.name}</p>
-        <p className="text-gray-700 text-sm mt-1">{formatDate(now)}</p>
-        <div className="mt-3 flex items-center gap-3 text-sm">
-          <span className="bg-black/10 px-3 py-1 rounded-full text-xs font-medium">{profile.unit}</span>
-          <span className="bg-black/10 px-3 py-1 rounded-full text-xs font-medium">{profile.area}</span>
+
+      {/* ── Banner selamat datang ─────────────────────────── */}
+      <div
+        className="rounded-2xl p-5"
+        style={{
+          background: 'linear-gradient(135deg, #CCD5AE 0%, #E9EDC9 100%)',
+          border: '1.5px solid #CCD5AE',
+        }}
+      >
+        <p className="text-sm" style={{ color: 'var(--muted)' }}>Selamat datang,</p>
+        <p className="text-2xl font-bold mt-0.5" style={{ color: 'var(--text)' }}>{profile.name}</p>
+        <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>{formatDate(now)}</p>
+        <div className="mt-3 flex items-center gap-2 flex-wrap">
+          {profile.unit && (
+            <span
+              className="px-3 py-1 rounded-full text-xs font-semibold"
+              style={{ backgroundColor: 'rgba(61,42,20,0.12)', color: 'var(--text)' }}
+            >
+              {profile.unit}
+            </span>
+          )}
+          {profile.area && (
+            <span
+              className="px-3 py-1 rounded-full text-xs font-semibold"
+              style={{ backgroundColor: 'rgba(61,42,20,0.12)', color: 'var(--text)' }}
+            >
+              {profile.area}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Info card */}
-      <div className="card p-4">
+      {/* ── Info card ─────────────────────────────────────── */}
+      <div
+        className="rounded-2xl p-4"
+        style={{ backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)' }}
+      >
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-xs text-gray-400">ID Magang</p>
-            <p className="font-semibold text-gray-900 dark:text-white font-mono text-xs">{profile.intern_id}</p>
+            <p className="text-xs font-medium" style={{ color: 'var(--muted)' }}>ID Magang</p>
+            <p className="font-bold font-mono text-xs mt-0.5" style={{ color: 'var(--text)' }}>{profile.intern_id}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-400">Instansi</p>
-            <p className="font-semibold text-gray-900 dark:text-white text-xs">{profile.institution}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-400">Periode</p>
-            <p className="font-semibold text-gray-900 dark:text-white text-xs">
-              {profile.period_start} s/d {profile.period_end}
+            <p className="text-xs font-medium" style={{ color: 'var(--muted)' }}>Instansi</p>
+            <p className="font-bold text-xs mt-0.5" style={{ color: 'var(--text)' }}>
+              {profile.institution_name || profile.institution || '-'}
             </p>
           </div>
           <div>
-            <p className="text-xs text-gray-400">PIC</p>
-            <p className="font-semibold text-gray-900 dark:text-white text-xs">{profile.pic || '-'}</p>
+            <p className="text-xs font-medium" style={{ color: 'var(--muted)' }}>Periode</p>
+            <p className="font-bold text-xs mt-0.5" style={{ color: 'var(--text)' }}>
+              {profile.period_start && profile.period_end
+                ? `${profile.period_start} s/d ${profile.period_end}`
+                : '-'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium" style={{ color: 'var(--muted)' }}>PIC</p>
+            <p className="font-bold text-xs mt-0.5" style={{ color: 'var(--text)' }}>{profile.pic || '-'}</p>
           </div>
         </div>
       </div>
 
-      {/* Method selection */}
+      {/* ── Pilih metode absensi ──────────────────────────── */}
       <div>
-        <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Pilih Metode Absensi</p>
+        <p className="text-sm font-bold mb-3" style={{ color: 'var(--text)' }}>Pilih Metode Absensi</p>
         <div className="grid grid-cols-2 gap-3">
+
           <button
             onClick={() => setMethod('manual')}
-            className="card p-5 text-center hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-md transition-all duration-200 group"
+            className="rounded-2xl p-5 text-center transition-all duration-200 hover:shadow-md active:scale-95"
+            style={{
+              backgroundColor: 'var(--white)',
+              border: '1.5px solid var(--beige)',
+            }}
+            onMouseEnter={e => e.currentTarget.style.borderColor = '#CCD5AE'}
+            onMouseLeave={e => e.currentTarget.style.borderColor = '#E9EDC9'}
           >
-            <div className="w-12 h-12 bg-primary-50 dark:bg-primary-900/20 rounded-2xl flex items-center justify-center mx-auto mb-3 group-hover:bg-primary-100 dark:group-hover:bg-primary-900/40 transition-colors">
-              <ClipboardEdit size={24} className="text-primary-600 dark:text-primary-400" />
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-3"
+              style={{ backgroundColor: 'var(--beige)' }}
+            >
+              <ClipboardEdit size={24} style={{ color: 'var(--text)' }} />
             </div>
-            <p className="font-semibold text-gray-900 dark:text-white text-sm">Input Manual</p>
-            <p className="text-xs text-gray-400 mt-1">Isi data absensi secara manual</p>
+            <p className="font-bold text-sm" style={{ color: 'var(--text)' }}>Input Manual</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Isi data absensi secara manual</p>
           </button>
 
           <button
             onClick={() => setMethod('qr')}
-            className="card p-5 text-center hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-md transition-all duration-200 group"
+            className="rounded-2xl p-5 text-center transition-all duration-200 hover:shadow-md active:scale-95"
+            style={{
+              backgroundColor: 'var(--white)',
+              border: '1.5px solid var(--beige)',
+            }}
+            onMouseEnter={e => e.currentTarget.style.borderColor = '#CCD5AE'}
+            onMouseLeave={e => e.currentTarget.style.borderColor = '#E9EDC9'}
           >
-            <div className="w-12 h-12 bg-green-50 dark:bg-green-900/20 rounded-2xl flex items-center justify-center mx-auto mb-3 group-hover:bg-green-100 dark:group-hover:bg-green-900/40 transition-colors">
-              <QrCode size={24} className="text-green-600 dark:text-green-400" />
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-3"
+              style={{ backgroundColor: 'var(--teagreen)' }}
+            >
+              <QrCode size={24} style={{ color: 'var(--text)' }} />
             </div>
-            <p className="font-semibold text-gray-900 dark:text-white text-sm">Scan QR Code</p>
-            <p className="text-xs text-gray-400 mt-1">Scan kartu pass bandara</p>
+            <p className="font-bold text-sm" style={{ color: 'var(--text)' }}>Scan QR Code</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Scan kartu pass bandara</p>
           </button>
+
         </div>
       </div>
 
-      {/* Shift info */}
-      <div className="card p-4">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+      {/* ── Info shift ────────────────────────────────────── */}
+      <div
+        className="rounded-2xl p-4"
+        style={{ backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)' }}
+      >
+        <p className="text-xs font-bold uppercase tracking-wide mb-3 flex items-center gap-1.5"
+          style={{ color: 'var(--muted)' }}>
           <Info size={13} /> Informasi Shift
         </p>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { label: 'Kantor', time: '08:00 – 17:00' },
-            { label: 'Pagi', time: '07:00 – 14:00' },
-            { label: 'Siang', time: '12:00 – 19:00' },
-            { label: 'Pagi Siang (PS)', time: '07:00 – 19:00' },
+            { label: 'Kantor',         time: '08:00 – 17:00' },
+            { label: 'Pagi',           time: '07:00 – 14:00' },
+            { label: 'Siang',          time: '12:00 – 19:00' },
+            { label: 'Pagi Siang (PS)',time: '07:00 – 19:00' },
           ].map((s) => (
-            <div key={s.label} className="p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{s.label}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">{s.time}</p>
+            <div
+              key={s.label}
+              className="p-2.5 rounded-xl"
+              style={{ backgroundColor: 'var(--cornsilk)' }}
+            >
+              <p className="text-xs font-bold" style={{ color: 'var(--text)' }}>{s.label}</p>
+              <p className="text-xs font-mono mt-0.5" style={{ color: 'var(--muted)' }}>{s.time}</p>
             </div>
           ))}
         </div>
       </div>
+
     </div>
   )
 }

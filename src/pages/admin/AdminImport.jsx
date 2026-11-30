@@ -167,7 +167,7 @@ export default function AdminImport() {
 
   // ── Render ───────────────────────────────────────────────────
   return (
-    <div className="space-y-6 animate-fade-in max-w-3xl">
+    <div className="space-y-6 animate-fade-in w-full">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Import Data Magang</h1>
         <p className="text-sm text-gray-500 mt-0.5">

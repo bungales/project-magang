@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { getTodayString, getJakartaTime } from '../lib/utils'
 
 const AttendanceContext = createContext(null)
 
 const STORAGE_KEY = 'ipas-attendance-data'
+const REJECTION_LOG_KEY = 'ipas-rejection-log'
 
 export function AttendanceProvider({ children }) {
   const [attendances, setAttendances] = useState(() => {
@@ -11,9 +12,19 @@ export function AttendanceProvider({ children }) {
     return saved ? JSON.parse(saved) : []
   })
 
+  const [rejectionLog, setRejectionLog] = useState(() => {
+    const saved = localStorage.getItem(REJECTION_LOG_KEY)
+    return saved ? JSON.parse(saved) : []
+  })
+
   const save = (data) => {
     setAttendances(data)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  }
+
+  const saveRejectionLog = (data) => {
+    setRejectionLog(data)
+    localStorage.setItem(REJECTION_LOG_KEY, JSON.stringify(data))
   }
 
   const getTodayRecord = (userId) => {
@@ -33,6 +44,7 @@ export function AttendanceProvider({ children }) {
       user_name: profile.name,
       unit: profile.unit,
       area: profile.area,
+      institution_name: profile.institution_name || profile.institution || '',
       date: today,
       shift,
       clock_in: now.toISOString(),
@@ -45,9 +57,12 @@ export function AttendanceProvider({ children }) {
       early_leave_reason: null,
       early_leave_detail: null,
       verification_status: 'pending',
+      rejection_notes: null,
+      verified_by: null,
+      verified_at: null,
       input_by: input_by || profile.name,
       clock_in_photo: clock_in_photo || null,
-      attendance_type: 'hadir', // 'hadir' | 'sakit' | 'izin'
+      attendance_type: 'hadir',
       created_at: now.toISOString(),
     }
 
@@ -81,6 +96,104 @@ export function AttendanceProvider({ children }) {
     return { success: true, record: updated.find((a) => a.id === record.id) }
   }
 
+  /**
+   * Hitung total penolakan seorang intern.
+   * Dihitung dari semua record attendance dengan status 'rejected'.
+   */
+  const countRejections = (userId) => {
+    return attendances.filter(
+      (a) => a.user_id === userId && a.verification_status === 'rejected'
+    ).length
+  }
+
+  /**
+   * Verifikasi absensi — menggantikan updateVerification().
+   *
+   * @param {string} id - ID record attendance
+   * @param {'approved'|'rejected'} action
+   * @param {string} notes - Wajib diisi jika action === 'rejected'
+   * @param {string} adminName - Nama admin GAGS yang melakukan verifikasi
+   * @param {Function} triggerBlacklistFn - Fungsi dari AuthContext
+   * @returns {{ success: boolean, error?: string, blacklistTriggered?: boolean, blacklistInstitution?: string }}
+   */
+  const verifyAttendance = (id, action, notes, adminName, triggerBlacklistFn) => {
+    // ── Validasi catatan wajib saat menolak ──────────────────
+    if (action === 'rejected') {
+      if (!notes || notes.trim() === '') {
+        return {
+          success: false,
+          error: 'Catatan penolakan wajib diisi sebelum menyimpan.',
+        }
+      }
+    }
+
+    const now = new Date().toISOString()
+
+    // Update record attendance
+    const updated = attendances.map((a) =>
+      a.id === id
+        ? {
+            ...a,
+            verification_status: action,
+            rejection_notes: action === 'rejected' ? notes.trim() : null,
+            verified_by: adminName || 'Admin',
+            verified_at: now,
+          }
+        : a
+    )
+    save(updated)
+
+    // Jika disetujui, selesai di sini
+    if (action === 'approved') {
+      return { success: true }
+    }
+
+    // ── Proses lanjutan untuk penolakan ─────────────────────
+    const record = updated.find((a) => a.id === id)
+    if (!record) return { success: true }
+
+    // Simpan ke rejection log
+    const totalRejections = countRejections(record.user_id) // sudah +1 karena updated
+    const logEntry = {
+      id: `LOG-${Date.now()}`,
+      attendance_id: id,
+      intern_id: record.user_id,
+      intern_name: record.user_name,
+      institution_name: record.institution_name || '',
+      rejection_notes: notes.trim(),
+      rejected_by: adminName || 'Admin',
+      rejected_at: now,
+      total_rejections_at_time: totalRejections,
+      triggered_blacklist: false,
+    }
+
+    // ── Cek threshold blacklist (> 3 penolakan) ─────────────
+    let blacklistTriggered = false
+    let blacklistInstitution = null
+
+    if (totalRejections > 3 && record.institution_name && triggerBlacklistFn) {
+      const result = triggerBlacklistFn(
+        record.institution_name,
+        `Akumulasi penolakan absensi > 3 kali (intern: ${record.user_name})`
+      )
+      if (result.triggered) {
+        logEntry.triggered_blacklist = true
+        blacklistTriggered = true
+        blacklistInstitution = record.institution_name
+      }
+    }
+
+    saveRejectionLog([logEntry, ...rejectionLog])
+
+    return {
+      success: true,
+      blacklistTriggered,
+      blacklistInstitution,
+      totalRejections,
+    }
+  }
+
+  // Fungsi lama dipertahankan untuk kompatibilitas (tidak wajib catatan)
   const updateVerification = (id, status) => {
     const updated = attendances.map((a) =>
       a.id === id ? { ...a, verification_status: status } : a
@@ -120,9 +233,12 @@ export function AttendanceProvider({ children }) {
   return (
     <AttendanceContext.Provider value={{
       attendances,
+      rejectionLog,
       getTodayRecord,
       clockIn,
       clockOut,
+      countRejections,
+      verifyAttendance,
       updateVerification,
       deleteRecord,
       getFilteredAttendances,
