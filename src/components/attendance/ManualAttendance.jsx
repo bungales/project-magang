@@ -129,26 +129,36 @@ export default function ManualAttendance({ inputBy }) {
     <>
       <div className="space-y-5">
         {/* Live Clock */}
-        <div className="card p-5 text-center bg-gradient-to-br from-primary-400 to-primary-600 text-gray-900 border-0">
-          <p className="text-xs uppercase tracking-widest text-gray-700 mb-1">Waktu Saat Ini (WIB)</p>
-          <p className="text-4xl font-bold font-mono tabular-nums text-gray-900">
+        <div
+          className="rounded-2xl p-5 text-center"
+          style={{
+            background: 'linear-gradient(135deg, #CCD5AE 0%, #E9EDC9 100%)',
+            border: '1.5px solid #CCD5AE',
+          }}
+        >
+          <p className="text-xs uppercase tracking-widest mb-1" style={{ color: 'var(--muted)' }}>
+            Waktu Saat Ini (WIB)
+          </p>
+          <p className="text-4xl font-bold font-mono tabular-nums" style={{ color: 'var(--text)' }}>
             {currentTime.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false })}
           </p>
-          <p className="text-sm text-gray-700 mt-1">{formatDate(currentTime)}</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>{formatDate(currentTime)}</p>
         </div>
 
         {/* Status today */}
         {todayRecord && (
-          <div className="card p-4">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Status Hari Ini</p>
+          <div className="rounded-2xl p-4" style={{ backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)' }}>
+            <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: 'var(--muted)' }}>
+              Status Hari Ini
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex items-center gap-2.5">
                 {todayRecord.clock_in
                   ? <CheckCircle size={18} className="text-green-500 shrink-0" />
-                  : <XCircle size={18} className="text-gray-300 shrink-0" />}
+                  : <XCircle size={18} style={{ color: 'var(--beige)', flexShrink: 0 }} />}
                 <div>
-                  <p className="text-xs text-gray-400">Clock In</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  <p className="text-xs" style={{ color: 'var(--muted)' }}>Clock In</p>
+                  <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>
                     {todayRecord.clock_in
                       ? new Date(todayRecord.clock_in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
                       : '--:--'}
@@ -158,10 +168,10 @@ export default function ManualAttendance({ inputBy }) {
               <div className="flex items-center gap-2.5">
                 {todayRecord.clock_out
                   ? <CheckCircle size={18} className="text-green-500 shrink-0" />
-                  : <XCircle size={18} className="text-gray-300 shrink-0" />}
+                  : <XCircle size={18} style={{ color: 'var(--beige)', flexShrink: 0 }} />}
                 <div>
-                  <p className="text-xs text-gray-400">Clock Out</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  <p className="text-xs" style={{ color: 'var(--muted)' }}>Clock Out</p>
+                  <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>
                     {todayRecord.clock_out
                       ? new Date(todayRecord.clock_out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
                       : '--:--'}
@@ -169,17 +179,16 @@ export default function ManualAttendance({ inputBy }) {
                 </div>
               </div>
             </div>
-
-            {/* Tampilkan thumbnail foto clock in */}
             {todayRecord.clock_in_photo && (
-              <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-                <p className="text-xs text-gray-400 mb-2 flex items-center gap-1">
+              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--beige)' }}>
+                <p className="text-xs mb-2 flex items-center gap-1" style={{ color: 'var(--muted)' }}>
                   <Camera size={12} /> Foto Verifikasi Clock In
                 </p>
                 <img
                   src={todayRecord.clock_in_photo}
                   alt="Foto verifikasi clock in"
-                  className="w-20 h-20 object-cover rounded-lg border border-gray-200 dark:border-gray-600"
+                  className="w-20 h-20 object-cover rounded-xl"
+                  style={{ border: '1.5px solid var(--teagreen)' }}
                 />
               </div>
             )}
@@ -187,7 +196,7 @@ export default function ManualAttendance({ inputBy }) {
         )}
 
         {/* Shift selector */}
-        <div className="card p-4">
+        <div className="rounded-2xl p-4" style={{ backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)' }}>
           <p className="label">Pilih Shift Hari Ini</p>
           <div className="grid grid-cols-2 gap-2">
             {Object.entries(SHIFTS).map(([key, s]) => (
@@ -195,58 +204,53 @@ export default function ManualAttendance({ inputBy }) {
                 key={key}
                 onClick={() => setSelectedShift(key)}
                 disabled={!!todayRecord}
-                className={`p-3 rounded-xl border-2 text-left transition-all ${
-                  selectedShift === key
-                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-gray-100 dark:border-gray-700 hover:border-gray-200'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                className="p-3 rounded-xl text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  border: selectedShift === key ? '2px solid #CCD5AE' : '2px solid #E9EDC9',
+                  backgroundColor: selectedShift === key ? '#E9EDC9' : 'var(--cornsilk)',
+                }}
               >
-                <p className={`text-sm font-semibold ${selectedShift === key ? 'text-primary-600 dark:text-primary-400' : 'text-gray-700 dark:text-gray-300'}`}>{s.label}</p>
-                <p className="text-xs text-gray-400 mt-0.5">{s.clockIn} – {s.clockOut}</p>
+                <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>{s.label}</p>
+                <p className="text-xs mt-0.5 font-mono" style={{ color: 'var(--muted)' }}>{s.clockIn} – {s.clockOut}</p>
               </button>
             ))}
           </div>
         </div>
 
         {/* Info user */}
-        <div className="card p-4">
+        <div className="rounded-2xl p-4" style={{ backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)' }}>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p className="text-xs text-gray-400">Nama</p>
-              <p className="font-semibold text-gray-900 dark:text-white">{profile.name}</p>
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>Nama</p>
+              <p className="font-bold" style={{ color: 'var(--text)' }}>{profile.name}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-400">Unit Kerja</p>
-              <p className="font-semibold text-gray-900 dark:text-white">{profile.unit}</p>
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>Unit Kerja</p>
+              <p className="font-bold" style={{ color: 'var(--text)' }}>{profile.unit}</p>
             </div>
             {inputBy && inputBy !== profile.name && (
               <div className="col-span-2">
-                <p className="text-xs text-gray-400">Diinput oleh</p>
-                <p className="font-semibold text-gray-900 dark:text-white">{inputBy}</p>
+                <p className="text-xs" style={{ color: 'var(--muted)' }}>Diinput oleh</p>
+                <p className="font-bold" style={{ color: 'var(--text)' }}>{inputBy}</p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Foto preview (sebelum clock in dikonfirmasi) */}
+        {/* Foto preview */}
         {capturedPhoto && canClockIn && (
-          <div className="card p-4">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-              <Camera size={13} className="text-green-500" />
-              Foto Verifikasi Siap
+          <div className="rounded-2xl p-4" style={{ backgroundColor: 'var(--white)', border: '1.5px solid var(--teagreen)' }}>
+            <p className="text-xs font-bold uppercase tracking-wide mb-2 flex items-center gap-1.5" style={{ color: 'var(--muted)' }}>
+              <Camera size={13} /> Foto Verifikasi Siap
             </p>
             <div className="flex items-center gap-3">
-              <img
-                src={capturedPhoto}
-                alt="Foto verifikasi"
-                className="w-16 h-16 object-cover rounded-xl border-2 border-green-300 dark:border-green-700"
-              />
+              <img src={capturedPhoto} alt="Foto verifikasi"
+                className="w-16 h-16 object-cover rounded-xl"
+                style={{ border: '2px solid var(--teagreen)' }} />
               <div className="flex-1">
-                <p className="text-xs text-green-600 dark:text-green-400 font-medium">Foto berhasil diambil</p>
-                <button
-                  onClick={() => { setCapturedPhoto(null) }}
-                  className="text-xs text-gray-400 hover:text-gray-600 underline mt-0.5"
-                >
+                <p className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Foto berhasil diambil</p>
+                <button onClick={() => setCapturedPhoto(null)}
+                  className="text-xs underline mt-0.5" style={{ color: 'var(--muted)' }}>
                   Ambil ulang
                 </button>
               </div>
@@ -254,11 +258,12 @@ export default function ManualAttendance({ inputBy }) {
           </div>
         )}
 
-        {/* Petunjuk kamera (saat belum ada foto dan belum clock in) */}
+        {/* Petunjuk kamera */}
         {!capturedPhoto && canClockIn && (
-          <div className="flex items-start gap-2.5 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800">
-            <Camera size={16} className="text-blue-500 mt-0.5 shrink-0" />
-            <p className="text-xs text-blue-700 dark:text-blue-300">
+          <div className="flex items-start gap-2.5 p-3 rounded-xl"
+            style={{ backgroundColor: 'var(--beige)', border: '1px solid var(--teagreen)' }}>
+            <Camera size={16} style={{ color: 'var(--muted)', marginTop: 2, flexShrink: 0 }} />
+            <p className="text-xs" style={{ color: 'var(--muted)' }}>
               Sebelum Clock In, kamu akan diminta mengambil foto untuk verifikasi kehadiran fisik di area kerja.
             </p>
           </div>
@@ -269,7 +274,8 @@ export default function ManualAttendance({ inputBy }) {
           <button
             onClick={handleClockIn}
             disabled={!canClockIn || loading}
-            className="py-4 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+            className="py-4 rounded-xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm active:scale-95"
+            style={{ backgroundColor: 'var(--teagreen)', color: 'var(--text)', border: '1.5px solid var(--teahover)' }}
           >
             {loading ? <LoadingSpinner size="sm" /> : <Clock size={18} />}
             Clock In
@@ -277,7 +283,11 @@ export default function ManualAttendance({ inputBy }) {
           <button
             onClick={handleClockOut}
             disabled={!canClockOut || loading}
-            className="py-4 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 text-white disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+            className="py-4 rounded-xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2 shadow-sm active:scale-95 text-white"
+            style={{
+              backgroundColor: !canClockOut || loading ? '#fca5a5' : '#ef4444',
+              cursor: !canClockOut || loading ? 'not-allowed' : 'pointer',
+            }}
           >
             {loading ? <LoadingSpinner size="sm" /> : <Clock size={18} />}
             Clock Out
@@ -285,9 +295,10 @@ export default function ManualAttendance({ inputBy }) {
         </div>
 
         {todayRecord?.clock_out && (
-          <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-xl">
+          <div className="text-center p-4 rounded-2xl"
+            style={{ backgroundColor: 'var(--beige)', border: '1.5px solid var(--teagreen)' }}>
             <CheckCircle size={24} className="text-green-500 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-green-700 dark:text-green-400">Absensi hari ini selesai!</p>
+            <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>Absensi hari ini selesai!</p>
           </div>
         )}
 
