@@ -4,7 +4,7 @@ import { Eye, EyeOff, LogIn, Plane } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
-import bgAirport from '../assets/bg-2-bandara-malam.svg'
+import bgPattern from '../assets/background.svg'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -27,83 +27,77 @@ export default function LoginPage() {
     }
   }
 
-  // Warna input di atas background gelap foto bandara
   const inputStyle = {
-    backgroundColor: 'rgba(254,250,224,0.12)',
-    borderColor: 'rgba(204,213,174,0.55)',
-    color: '#FEFAE0',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderColor: 'var(--teagreen)',
+    color: 'var(--text)',
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: `url(${bgAirport})` }}
-      />
-      <div className="absolute inset-0" style={{ backgroundColor: 'rgba(30,24,10,0.55)' }} />
-
-      <div className="w-full max-w-md animate-slide-up relative z-10">
+    <div
+      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
+      style={{ backgroundImage: `url(${bgPattern})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+    >
+      <div className="w-full max-w-md animate-slide-up">
 
         {/* Logo */}
         <div className="text-center mb-8">
           <div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl backdrop-blur-sm mb-4"
-            style={{ backgroundColor: 'rgba(204,213,174,0.25)', border: '1.5px solid rgba(204,213,174,0.5)' }}
+            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4"
+            style={{ backgroundColor: 'var(--teagreen)' }}
           >
-            <Plane size={30} style={{ color: '#FEFAE0' }} />
+            <Plane size={30} style={{ color: 'var(--text)' }} />
           </div>
-          <h1 className="text-3xl font-bold" style={{ color: '#FEFAE0' }}>INTERN-PASS</h1>
-          <p className="text-sm mt-1" style={{ color: '#E9EDC9' }}>
+          <h1 className="text-3xl font-bold" style={{ color: 'var(--text)' }}>INTERN-PASS</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
             Internship Presence &amp; Attendance Scanning System
           </p>
-          <p className="text-xs mt-1" style={{ color: '#CCD5AE' }}>Sultan Syarif Kasim II Airport</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Sultan Syarif Kasim II Airport</p>
         </div>
 
         {/* Card */}
         <div
-          className="rounded-2xl p-8 shadow-2xl backdrop-blur-md"
+          className="rounded-2xl p-8 shadow-lg"
           style={{
-            backgroundColor: 'rgba(254,250,224,0.10)',
-            border: '1.5px solid rgba(204,213,174,0.35)',
+            backgroundColor: 'var(--white)',
+            border: '1.5px solid var(--beige)',
           }}
         >
-          <h2 className="text-xl font-bold mb-6" style={{ color: '#FEFAE0' }}>Masuk ke Akun</h2>
+          <h2 className="text-xl font-bold mb-6" style={{ color: 'var(--text)' }}>Masuk ke Akun</h2>
 
           {error && (
-            <div className="rounded-xl p-3 mb-4" style={{ backgroundColor: 'rgba(220,38,38,0.25)', border: '1px solid rgba(220,38,38,0.4)' }}>
-              <p className="text-sm" style={{ color: '#FCA5A5' }}>{error}</p>
+            <div className="rounded-xl p-3 mb-4" style={{ backgroundColor: 'rgba(220,38,38,0.15)', border: '1px solid rgba(220,38,38,0.4)' }}>
+              <p className="text-sm text-red-700">{error}</p>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold mb-1.5" style={{ color: '#E9EDC9' }}>Email</label>
+              <label className="label">Email</label>
               <input
                 type="email" required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="email@domain.com"
-                className="w-full px-4 py-3 rounded-xl border focus:outline-none transition-all text-base"
-                style={inputStyle}
+                className="input-field"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-1.5" style={{ color: '#E9EDC9' }}>Password</label>
+              <label className="label">Password</label>
               <div className="relative">
                 <input
                   type={showPass ? 'text' : 'password'} required
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   placeholder="••••••••"
-                  className="w-full px-4 py-3 rounded-xl border focus:outline-none transition-all pr-12 text-base"
-                  style={inputStyle}
+                  className="input-field pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
                   className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: '#CCD5AE' }}
+                  style={{ color: 'var(--muted)' }}
                 >
                   {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -112,17 +106,16 @@ export default function LoginPage() {
 
             <button
               type="submit" disabled={loading}
-              className="w-full py-3.5 font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-60 text-base"
-              style={{ backgroundColor: '#CCD5AE', color: '#3D2A14' }}
+              className="btn-primary w-full py-3.5 text-base"
             >
               {loading ? <LoadingSpinner size="sm" /> : <><LogIn size={18} /> Masuk</>}
             </button>
           </form>
 
           <div className="mt-6 text-center">
-            <p className="text-sm" style={{ color: '#E9EDC9' }}>
+            <p className="text-sm" style={{ color: 'var(--muted)' }}>
               Belum punya akun?{' '}
-              <Link to="/register" className="font-bold hover:underline" style={{ color: '#CCD5AE' }}>
+              <Link to="/register" className="font-bold hover:underline" style={{ color: 'var(--text)' }}>
                 Daftar di sini
               </Link>
             </p>
