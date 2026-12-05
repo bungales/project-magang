@@ -1,22 +1,20 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  Plane, LayoutDashboard, Users, QrCode, ClipboardList,
-  ShieldCheck, Settings, Download, Upload, Moon, Sun, LogOut, Menu, X,
+  Plane, LayoutDashboard, Users, QrCode, 
+  ShieldCheck, Settings, Download, Moon, Sun, LogOut, Menu, X,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useToast } from '../ui/Toast'
 
 const navItems = [
-  { to: '/admin',              icon: LayoutDashboard, label: 'Dashboard',      end: true },
-  { to: '/admin/interns',      icon: Users,           label: 'Data Magang' },
-  { to: '/admin/import',       icon: Upload,          label: 'Import Data' },
-  { to: '/admin/qr-register',  icon: QrCode,          label: 'Registrasi QR' },
-  { to: '/admin/attendance',   icon: ClipboardList,   label: 'Data Kehadiran' },
-  { to: '/admin/verification', icon: ShieldCheck,     label: 'Verifikasi' },
+  { to: '/admin',              icon: LayoutDashboard, label: 'Dashboard',       end: true },
+  { to: '/admin/interns',      icon: Users,           label: 'Data Peserta' },
+  { to: '/admin/qr-register',  icon: QrCode,          label: 'Generate QR' },
+  { to: '/admin/export',       icon: Download,        label: 'Rekap Absensi' },
+  { to: '/admin/verification', icon: ShieldCheck,     label: 'Persetujuan' },
   { to: '/admin/settings',     icon: Settings,        label: 'Pengaturan' },
-  { to: '/admin/export',       icon: Download,        label: 'Export Excel' },
 ]
 
 export default function AdminLayout({ children }) {

@@ -3,15 +3,11 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { AttendanceProvider } from './context/AttendanceContext'
 import { ToastProvider } from './components/ui/Toast'
 
-// Auth pages
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
+// Halaman awal (scan QR — tanpa login untuk peserta)
+import ScanPage from './pages/ScanPage'
 
-// Intern pages
-import InternLayout from './components/layout/InternLayout'
-import InternHome from './pages/intern/InternHome'
-import InternHistory from './pages/intern/InternHistory'
-import InternProfile from './pages/intern/InternProfile'
+// Auth pages (hanya untuk admin)
+import LoginPage from './pages/LoginPage'
 
 // Admin pages
 import AdminLayout from './components/layout/AdminLayout'
@@ -24,17 +20,10 @@ import AdminSettings from './pages/admin/AdminSettings'
 import AdminExport from './pages/admin/AdminExport'
 import AdminImport from './pages/admin/AdminImport'
 
-// PIC page
-import PicHome from './pages/PicHome'
-
-function ProtectedRoute({ children, allowedRoles }) {
+function ProtectedAdminRoute({ children }) {
   const { user, profile } = useAuth()
   if (!user || !profile) return <Navigate to="/login" replace />
-  if (allowedRoles && !allowedRoles.includes(profile.role)) {
-    if (profile.role === 'admin') return <Navigate to="/admin" replace />
-    if (profile.role === 'pic') return <Navigate to="/pic" replace />
-    return <Navigate to="/intern" replace />
-  }
+  if (profile.role !== 'admin') return <Navigate to="/" replace />
   return children
 }
 
@@ -43,83 +32,63 @@ function AppRoutes() {
 
   return (
     <Routes>
-      {/* Public */}
-      <Route path="/login" element={
-        user ? <Navigate to={profile?.role === 'admin' ? '/admin' : profile?.role === 'pic' ? '/pic' : '/intern'} replace /> : <LoginPage />
-      } />
-      <Route path="/register" element={
-        user ? <Navigate to="/intern" replace /> : <RegisterPage />
-      } />
+      {/* ── Halaman awal: scan QR (peserta, tanpa login) ── */}
+      <Route path="/" element={<ScanPage />} />
 
-      {/* Intern routes */}
-      <Route path="/intern" element={
-        <ProtectedRoute allowedRoles={['intern']}>
-          <InternLayout><InternHome /></InternLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/intern/history" element={
-        <ProtectedRoute allowedRoles={['intern']}>
-          <InternLayout><InternHistory /></InternLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/intern/profile" element={
-        <ProtectedRoute allowedRoles={['intern']}>
-          <InternLayout><InternProfile /></InternLayout>
-        </ProtectedRoute>
-      } />
+      {/* ── Login hanya untuk admin ── */}
+      <Route
+        path="/login"
+        element={
+          user && profile?.role === 'admin'
+            ? <Navigate to="/admin" replace />
+            : <LoginPage />
+        }
+      />
 
-      {/* PIC routes */}
-      <Route path="/pic" element={
-        <ProtectedRoute allowedRoles={['pic']}>
-          <PicHome />
-        </ProtectedRoute>
-      } />
-
-      {/* Admin routes */}
+      {/* ── Admin routes ── */}
       <Route path="/admin" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminDashboard /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/interns" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminInterns /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/qr-register" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminQrRegister /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/attendance" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminAttendance /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/verification" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminVerification /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/settings" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminSettings /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/export" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminExport /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
       <Route path="/admin/import" element={
-        <ProtectedRoute allowedRoles={['admin']}>
+        <ProtectedAdminRoute>
           <AdminLayout><AdminImport /></AdminLayout>
-        </ProtectedRoute>
+        </ProtectedAdminRoute>
       } />
 
-      {/* Redirect root */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      {/* Fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

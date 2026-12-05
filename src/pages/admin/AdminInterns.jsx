@@ -1,24 +1,9 @@
 import { useState } from 'react'
-import { Search, User, Building, MapPin, Pencil, Trash2, X, Save, GraduationCap, Ban } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Search, User, Pencil, Trash2, X, Save, SlidersHorizontal, Upload, QrCode } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../components/ui/Toast'
-import Badge from '../../components/ui/Badge'
 import { UNITS, AREAS } from '../../lib/constants'
-
-// ── Badge status institusi ────────────────────────────────────
-function InstitutionBadge({ name, isBlacklisted }) {
-  if (!name) return <span className="text-gray-400">-</span>
-  return (
-    <span className="flex items-center gap-1 flex-wrap">
-      <span className="text-gray-700 dark:text-gray-300">{name}</span>
-      {isBlacklisted && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-xs font-medium">
-          <Ban size={10} /> Blacklist
-        </span>
-      )}
-    </span>
-  )
-}
 
 // ── Modal Edit ───────────────────────────────────────────────
 function EditModal({ intern, onClose, onSave }) {
@@ -35,118 +20,113 @@ function EditModal({ intern, onClose, onSave }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSave(intern.id, {
-      ...form,
-      institution_name: form.institution,
-    })
+    onSave(intern.id, { ...form, institution_name: form.institution })
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-fade-in">
-      <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden">
+    <div
+      style={{
+        position: 'fixed', inset: 0, zIndex: 50,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        backgroundColor: 'rgba(0,0,0,0.45)', padding: '1rem',
+      }}
+    >
+      <div
+        style={{
+          width: '100%', maxWidth: 440,
+          backgroundColor: 'var(--white)',
+          border: '1.5px solid var(--beige)',
+          borderRadius: '1rem',
+          overflow: 'hidden',
+          boxShadow: '0 20px 40px rgba(0,0,0,0.15)',
+        }}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+        <div
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '1rem 1.25rem',
+            borderBottom: '1.5px solid var(--beige)',
+            backgroundColor: 'var(--cornsilk)',
+          }}
+        >
           <div>
-            <h2 className="font-bold text-gray-900 dark:text-white text-sm">Edit Data Magang</h2>
-            <p className="text-xs text-gray-400 mt-0.5">{intern.intern_id}</p>
+            <p style={{ fontWeight: 700, color: 'var(--text)', fontSize: '0.875rem' }}>Edit Data Magang</p>
+            <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 2 }}>{intern.intern_id}</p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 transition-colors"
+            style={{
+              padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
+              cursor: 'pointer', backgroundColor: 'transparent', color: 'var(--muted)',
+            }}
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div>
             <label className="label">Nama Lengkap</label>
-            <input
-              required
-              value={form.name}
-              onChange={(e) => set('name', e.target.value)}
-              className="input-field text-sm"
-            />
+            <input required value={form.name} onChange={(e) => set('name', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }} />
           </div>
-
           <div>
             <label className="label">Asal Sekolah / Universitas</label>
-            <input
-              value={form.institution}
-              onChange={(e) => set('institution', e.target.value)}
-              placeholder="Nama sekolah atau universitas"
-              className="input-field text-sm"
-            />
+            <input value={form.institution} onChange={(e) => set('institution', e.target.value)} placeholder="Nama sekolah atau universitas" className="input-field" style={{ fontSize: '0.875rem' }} />
           </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div>
               <label className="label">Unit Kerja</label>
-              <select
-                value={form.unit}
-                onChange={(e) => set('unit', e.target.value)}
-                className="input-field text-sm"
-              >
+              <select value={form.unit} onChange={(e) => set('unit', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }}>
                 <option value="">Pilih Unit</option>
                 {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
             <div>
               <label className="label">Area Kerja</label>
-              <select
-                value={form.area}
-                onChange={(e) => set('area', e.target.value)}
-                className="input-field text-sm"
-              >
+              <select value={form.area} onChange={(e) => set('area', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }}>
                 <option value="">Pilih Area</option>
                 {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
             </div>
           </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div>
               <label className="label">Mulai Magang</label>
-              <input
-                type="date"
-                value={form.period_start}
-                onChange={(e) => set('period_start', e.target.value)}
-                className="input-field text-sm"
-              />
+              <input type="date" value={form.period_start} onChange={(e) => set('period_start', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }} />
             </div>
             <div>
               <label className="label">Selesai Magang</label>
-              <input
-                type="date"
-                value={form.period_end}
-                onChange={(e) => set('period_end', e.target.value)}
-                className="input-field text-sm"
-              />
+              <input type="date" value={form.period_end} onChange={(e) => set('period_end', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }} />
             </div>
           </div>
-
           <div>
             <label className="label">PIC / Pembimbing</label>
-            <input
-              value={form.pic}
-              onChange={(e) => set('pic', e.target.value)}
-              placeholder="Nama pembimbing"
-              className="input-field text-sm"
-            />
+            <input value={form.pic} onChange={(e) => set('pic', e.target.value)} placeholder="Nama pembimbing" className="input-field" style={{ fontSize: '0.875rem' }} />
           </div>
-
-          <div className="flex gap-3 pt-1">
+          <div style={{ display: 'flex', gap: '0.75rem', paddingTop: '0.25rem' }}>
             <button
               type="submit"
-              className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors"
+              style={{
+                flex: 1, padding: '0.625rem', backgroundColor: 'var(--teagreen)',
+                color: 'var(--text)', fontWeight: 600, fontSize: '0.875rem',
+                borderRadius: '0.75rem', border: '1.5px solid var(--teahover)',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+              }}
             >
               <Save size={15} /> Simpan
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              style={{
+                flex: 1, padding: '0.625rem',
+                backgroundColor: 'var(--white)', color: 'var(--text)',
+                fontSize: '0.875rem', fontWeight: 500,
+                borderRadius: '0.75rem', border: '1.5px solid var(--beige)',
+                cursor: 'pointer',
+              }}
             >
               Batal
             </button>
@@ -158,32 +138,34 @@ function EditModal({ intern, onClose, onSave }) {
 }
 
 // ── Halaman utama ────────────────────────────────────────────
+const PER_PAGE = 10
+
 export default function AdminInterns() {
-  const { getAllInterns, deleteIntern, updateIntern, isBlacklisted } = useAuth()
+  const { getAllInterns, deleteIntern, updateIntern } = useAuth()
   const toast = useToast()
+  const navigate = useNavigate()
 
   const [search, setSearch] = useState('')
+  const [showFilter, setShowFilter] = useState(false)
   const [unitFilter, setUnitFilter] = useState('')
   const [page, setPage] = useState(1)
   const [editTarget, setEditTarget] = useState(null)
-  const PER_PAGE = 10
 
   const interns = getAllInterns()
 
   const filtered = interns.filter((i) => {
     const q = search.toLowerCase()
-    if (search &&
-      !i.name.toLowerCase().includes(q) &&
-      !i.intern_id.toLowerCase().includes(q) &&
-      !(i.institution_name || i.institution || '').toLowerCase().includes(q)
-    ) return false
-    if (unitFilter && i.unit !== unitFilter) return false
-    return true
+    const matchSearch = !search ||
+      i.name.toLowerCase().includes(q) ||
+      i.intern_id.toLowerCase().includes(q) ||
+      (i.institution_name || i.institution || '').toLowerCase().includes(q)
+    const matchUnit = !unitFilter || i.unit === unitFilter
+    return matchSearch && matchUnit
   })
 
-  const units = [...new Set(interns.map((i) => i.unit).filter(Boolean))]
   const totalPages = Math.ceil(filtered.length / PER_PAGE)
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  const units = [...new Set(interns.map((i) => i.unit).filter(Boolean))]
 
   const handleDelete = (intern) => {
     if (!window.confirm(`Hapus akun "${intern.name}"? Aksi tidak dapat dibatalkan.`)) return
@@ -199,98 +181,227 @@ export default function AdminInterns() {
 
   return (
     <>
-      <div className="space-y-6 animate-fade-in">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Data Magang</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{filtered.length} dari {interns.length} data</p>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text)' }}>Data Peserta Magang</h1>
+          <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: 2 }}>
+            {filtered.length} dari {interns.length} data
+          </p>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        {/* Search + action bar */}
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
+            <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
             <input
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1) }}
               placeholder="Cari nama, ID, atau institusi..."
-              className="input-field pl-9 text-sm"
+              className="input-field"
+              style={{ paddingLeft: '2.25rem', fontSize: '0.875rem' }}
             />
           </div>
-          <select
-            value={unitFilter}
-            onChange={(e) => { setUnitFilter(e.target.value); setPage(1) }}
-            className="input-field text-sm sm:w-48"
+
+          {/* Filter button */}
+          <button
+            onClick={() => setShowFilter((v) => !v)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.5rem',
+              padding: '0.625rem 1rem',
+              backgroundColor: showFilter ? 'var(--teagreen)' : 'var(--white)',
+              border: '1.5px solid var(--teagreen)',
+              borderRadius: '0.75rem', cursor: 'pointer',
+              color: 'var(--text)', fontWeight: 500, fontSize: '0.875rem',
+            }}
           >
-            <option value="">Semua Unit</option>
-            {units.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
+            <SlidersHorizontal size={15} /> Filter
+          </button>
+
+          {/* Import Data button */}
+          <button
+            onClick={() => navigate('/admin/import')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.5rem',
+              padding: '0.625rem 1rem',
+              backgroundColor: 'var(--teagreen)',
+              border: '1.5px solid var(--teahover)',
+              borderRadius: '0.75rem', cursor: 'pointer',
+              color: 'var(--text)', fontWeight: 600, fontSize: '0.875rem',
+            }}
+          >
+            <Upload size={15} /> Import Data
+          </button>
         </div>
 
-        {/* Table — desktop */}
-        <div className="card overflow-hidden hidden md:block">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-700/50">
-                <tr className="text-xs text-gray-400 uppercase tracking-wide">
-                  <th className="text-left px-4 py-3 font-medium">Nama</th>
-                  <th className="text-left px-4 py-3 font-medium">ID Magang</th>
-                  <th className="text-left px-4 py-3 font-medium">Asal Sekolah / Universitas</th>
-                  <th className="text-left px-4 py-3 font-medium">Unit</th>
-                  <th className="text-left px-4 py-3 font-medium">Area</th>
-                  <th className="text-left px-4 py-3 font-medium">Periode</th>
-                  <th className="text-left px-4 py-3 font-medium">QR</th>
-                  <th className="px-4 py-3 font-medium text-right">Aksi</th>
+        {/* Filter panel */}
+        {showFilter && (
+          <div
+            style={{
+              backgroundColor: 'var(--cornsilk)',
+              border: '1.5px solid var(--beige)',
+              borderRadius: '0.75rem',
+              padding: '1rem',
+              display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end',
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 160 }}>
+              <label className="label" style={{ fontSize: '0.8rem' }}>Unit Kerja</label>
+              <select
+                value={unitFilter}
+                onChange={(e) => { setUnitFilter(e.target.value); setPage(1) }}
+                className="input-field"
+                style={{ fontSize: '0.875rem' }}
+              >
+                <option value="">Semua Unit</option>
+                {units.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <button
+              onClick={() => { setUnitFilter(''); setSearch(''); setPage(1) }}
+              style={{
+                padding: '0.625rem 1rem', fontSize: '0.8rem',
+                backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)',
+                borderRadius: '0.75rem', cursor: 'pointer', color: 'var(--muted)',
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        )}
+
+        {/* Table */}
+        <div
+          style={{
+            backgroundColor: 'var(--white)',
+            border: '1.5px solid var(--beige)',
+            borderRadius: '1rem',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+              <thead>
+                <tr style={{ backgroundColor: 'var(--cornsilk)', borderBottom: '1.5px solid var(--beige)' }}>
+                  {['No', 'Nama', 'Asal Sekolah / Universitas', 'Unit', 'Periode Magang', 'Foto Wajah', 'QR Code', 'Aksi'].map((h) => (
+                    <th
+                      key={h}
+                      style={{
+                        textAlign: h === 'Aksi' ? 'right' : 'left',
+                        padding: '0.75rem 1rem',
+                        fontWeight: 600, fontSize: '0.75rem',
+                        color: 'var(--muted)',
+                        textTransform: 'uppercase', letterSpacing: '0.05em',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {paged.map((intern) => {
-                  const institutionName = intern.institution_name || intern.institution || ''
-                  const blacklisted = isBlacklisted(institutionName)
+              <tbody>
+                {paged.map((intern, idx) => {
+                  const institutionName = intern.institution_name || intern.institution || '-'
+                  const rowNum = (page - 1) * PER_PAGE + idx + 1
                   return (
-                    <tr key={intern.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center shrink-0">
-                            <User size={14} className="text-primary-600 dark:text-primary-400" />
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900 dark:text-white">{intern.name}</p>
-                            <p className="text-xs text-gray-400">PIC: {intern.pic || '-'}</p>
-                          </div>
-                        </div>
+                    <tr
+                      key={intern.id}
+                      style={{ borderBottom: '1px solid var(--beige)' }}
+                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--cornsilk)'}
+                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      {/* No */}
+                      <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', fontSize: '0.8rem' }}>{rowNum}</td>
+
+                      {/* Nama */}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <p style={{ fontWeight: 600, color: 'var(--text)' }}>{intern.name}</p>
+                        <p style={{ fontSize: '0.72rem', color: 'var(--muted)', fontFamily: 'monospace' }}>{intern.intern_id}</p>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-gray-500">{intern.intern_id}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <GraduationCap size={13} className={blacklisted ? 'text-red-400' : 'text-gray-400'} />
-                          <InstitutionBadge name={institutionName} isBlacklisted={blacklisted} />
-                        </div>
+
+                      {/* Asal Sekolah */}
+                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text)', maxWidth: 200 }}>
+                        <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                          {institutionName}
+                        </span>
                       </td>
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{intern.unit || '-'}</td>
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{intern.area || '-'}</td>
-                      <td className="px-4 py-3 text-xs text-gray-500 font-mono whitespace-nowrap">
+
+                      {/* Unit */}
+                      <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', whiteSpace: 'nowrap' }}>{intern.unit || '-'}</td>
+
+                      {/* Periode */}
+                      <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
                         {intern.period_start && intern.period_end
                           ? `${intern.period_start} – ${intern.period_end}`
                           : '-'}
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge color={intern.qr_code ? 'green' : 'gray'}>
-                          {intern.qr_code ? 'Terdaftar' : 'Belum'}
-                        </Badge>
+
+                      {/* Foto Wajah */}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        {intern.avatar ? (
+                          <img
+                            src={intern.avatar}
+                            alt={intern.name}
+                            style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--beige)' }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: 40, height: 40, borderRadius: '50%',
+                              backgroundColor: 'var(--beige)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              border: '1.5px solid var(--teagreen)',
+                            }}
+                          >
+                            <User size={18} style={{ color: 'var(--muted)' }} />
+                          </div>
+                        )}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
+
+                      {/* QR Code */}
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <button
+                          onClick={() => navigate('/admin/qr-register')}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                            padding: '0.25rem 0.65rem', borderRadius: '999px',
+                            fontSize: '0.75rem', fontWeight: 600,
+                            cursor: 'pointer', border: 'none',
+                            backgroundColor: intern.qr_code ? '#dcfce7' : 'var(--beige)',
+                            color: intern.qr_code ? '#166534' : 'var(--muted)',
+                          }}
+                          title={intern.qr_code ? 'QR terdaftar — klik untuk kelola' : 'Belum ada QR — klik untuk daftarkan'}
+                        >
+                          <QrCode size={11} />
+                          {intern.qr_code ? 'Terdaftar' : 'Belum'}
+                        </button>
+                      </td>
+
+                      {/* Aksi */}
+                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem' }}>
                           <button
                             onClick={() => setEditTarget(intern)}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
                             title="Edit"
+                            style={{
+                              padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
+                              backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--muted)',
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--beige)'; e.currentTarget.style.color = 'var(--text)' }}
+                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
                           >
                             <Pencil size={15} />
                           </button>
                           <button
                             onClick={() => handleDelete(intern)}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                             title="Hapus"
+                            style={{
+                              padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
+                              backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--muted)',
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#fee2e2'; e.currentTarget.style.color = '#dc2626' }}
+                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
                           >
                             <Trash2 size={15} />
                           </button>
@@ -302,82 +413,32 @@ export default function AdminInterns() {
               </tbody>
             </table>
           </div>
+
           {paged.length === 0 && (
-            <div className="text-center py-12">
-              <User size={40} className="mx-auto text-gray-200 dark:text-gray-600 mb-2" />
-              <p className="text-sm text-gray-400">Tidak ada data</p>
+            <div style={{ textAlign: 'center', padding: '3rem 1rem' }}>
+              <User size={40} style={{ margin: '0 auto 0.5rem', color: 'var(--beige)' }} />
+              <p style={{ fontSize: '0.875rem', color: 'var(--muted)' }}>Tidak ada data yang sesuai.</p>
             </div>
           )}
         </div>
 
-        {/* Cards — mobile */}
-        <div className="space-y-3 md:hidden">
-          {paged.map((intern) => {
-            const institutionName = intern.institution_name || intern.institution || ''
-            const blacklisted = isBlacklisted(institutionName)
-            return (
-              <div key={intern.id} className="card p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-gray-900 dark:text-white">{intern.name}</p>
-                  <Badge color={intern.qr_code ? 'green' : 'gray'}>{intern.qr_code ? 'QR ✓' : 'No QR'}</Badge>
-                </div>
-                <p className="text-xs text-gray-400 font-mono">{intern.intern_id}</p>
-                {institutionName && (
-                  <div className="flex items-center gap-1 text-xs">
-                    <GraduationCap size={12} className={blacklisted ? 'text-red-400' : 'text-gray-400'} />
-                    <span className={blacklisted ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'}>
-                      {institutionName}
-                    </span>
-                    {blacklisted && (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-xs font-medium">
-                        <Ban size={9} /> Blacklist
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-2 text-xs text-gray-500">
-                  <span className="flex items-center gap-1"><Building size={11} />{intern.unit || '-'}</span>
-                  <span className="flex items-center gap-1"><MapPin size={11} />{intern.area || '-'}</span>
-                </div>
-                <p className="text-xs text-gray-400">
-                  {intern.period_start && intern.period_end
-                    ? `${intern.period_start} s/d ${intern.period_end}`
-                    : '-'}
-                </p>
-                <div className="flex gap-2 pt-1">
-                  <button
-                    onClick={() => setEditTarget(intern)}
-                    className="flex-1 py-1.5 text-xs font-medium text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 flex items-center justify-center gap-1 transition-colors"
-                  >
-                    <Pencil size={13} /> Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(intern)}
-                    className="flex-1 py-1.5 text-xs font-medium text-red-500 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center justify-center gap-1 transition-colors"
-                  >
-                    <Trash2 size={13} /> Hapus
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="btn-secondary text-sm px-3 py-1.5"
+              className="btn-secondary"
+              style={{ fontSize: '0.875rem', padding: '0.375rem 0.75rem' }}
             >
               ← Prev
             </button>
-            <span className="text-sm text-gray-500">Hal {page} / {totalPages}</span>
+            <span style={{ fontSize: '0.875rem', color: 'var(--muted)' }}>Hal {page} / {totalPages}</span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="btn-secondary text-sm px-3 py-1.5"
+              className="btn-secondary"
+              style={{ fontSize: '0.875rem', padding: '0.375rem 0.75rem' }}
             >
               Next →
             </button>

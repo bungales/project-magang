@@ -1,93 +1,56 @@
 import { useState, useRef } from 'react'
-import {
-  Upload, FileSpreadsheet, CheckCircle, AlertCircle,
-  Download, Eye, EyeOff, Trash2, UserPlus, Info, X
-} from 'lucide-react'
+import * as XLSX from 'xlsx'
+import { Upload, Download, CheckCircle, AlertCircle, UserPlus, X, Info, Trash2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../components/ui/Toast'
-import { UNITS, AREAS } from '../../lib/constants'
 
 // ─────────────────────────────────────────────────────────────
-// Parser CSV / TSV sederhana (tanpa library eksternal)
+// Kolom yang dibaca dari file xlsx
 // ─────────────────────────────────────────────────────────────
-function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/)
-  if (lines.length < 2) return { headers: [], rows: [] }
+// Header template: Nama | Asal Sekolah/Universitas | Unit | Periode Mulai | Periode Selesai
 
-  const sep = lines[0].includes('\t') ? '\t' : ','
-  const parseRow = (line) => {
-    const cells = []
-    let current = ''
-    let inQuote = false
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i]
-      if (ch === '"') {
-        if (inQuote && line[i + 1] === '"') { current += '"'; i++ }
-        else inQuote = !inQuote
-      } else if (ch === sep && !inQuote) {
-        cells.push(current.trim())
-        current = ''
-      } else {
-        current += ch
-      }
-    }
-    cells.push(current.trim())
-    return cells
-  }
-
-  const headers = parseRow(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, '_'))
-  const rows = lines.slice(1).map((line) => {
-    const cells = parseRow(line)
-    const obj = {}
-    headers.forEach((h, i) => { obj[h] = cells[i] || '' })
-    return obj
-  })
-  return { headers, rows }
-}
-
-// Map header alias ke field standar
 const FIELD_MAP = {
-  nama: 'name', name: 'name',
-  email: 'email',
-  unit: 'unit', unit_kerja: 'unit',
-  area: 'area', area_kerja: 'area',
-  mulai: 'period_start', period_start: 'period_start', tanggal_mulai: 'period_start',
-  selesai: 'period_end', period_end: 'period_end', tanggal_selesai: 'period_end',
-  pic: 'pic', pembimbing: 'pic',
-  instansi: 'institution', institution: 'institution', asal_instansi: 'institution',
+  'nama': 'name',
+  'name': 'name',
+  'asal sekolah/universitas': 'institution',
+  'asal sekolah': 'institution',
+  'universitas': 'institution',
+  'institution': 'institution',
+  'instansi': 'institution',
+  'unit': 'unit',
+  'unit kerja': 'unit',
+  'periode mulai': 'period_start',
+  'mulai': 'period_start',
+  'period_start': 'period_start',
+  'tanggal mulai': 'period_start',
+  'periode selesai': 'period_end',
+  'selesai': 'period_end',
+  'period_end': 'period_end',
+  'tanggal selesai': 'period_end',
 }
 
 function normalizeRow(raw) {
   const out = {}
   Object.keys(raw).forEach((k) => {
-    const mapped = FIELD_MAP[k]
-    if (mapped) out[mapped] = raw[k]
+    const mapped = FIELD_MAP[k.toLowerCase().trim()]
+    if (mapped) out[mapped] = String(raw[k] ?? '').trim()
   })
   return out
 }
 
 // ─────────────────────────────────────────────────────────────
-// Template download
+// Download template .xlsx
 // ─────────────────────────────────────────────────────────────
 function downloadTemplate() {
-  const header = ['Nama', 'Email', 'Unit Kerja', 'Area Kerja', 'Mulai', 'Selesai', 'PIC', 'Instansi']
-  const example = [
-    'Andi Pratama', 'andi@example.com', 'IT & Teknologi', 'Terminal 2',
-    '2026-07-01', '2026-09-30', 'Pak Rudi', 'Universitas Riau'
-  ]
-  const bom = '\uFEFF'
-  const csv = bom + [header, example]
-    .map((row) => row.map((c) => `"${c}"`).join(','))
-    .join('\r\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'INTERN-PASS-Template-Import.csv'
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  const header = ['Nama', 'Asal Sekolah/Universitas', 'Unit', 'Periode Mulai', 'Periode Selesai']
+  const example = ['Andi Pratama', 'Universitas Riau', 'IT & Teknologi', '2026-07-01', '2026-09-30']
+
+  const ws = XLSX.utils.aoa_to_sheet([header, example])
+  ws['!cols'] = [{ wch: 24 }, { wch: 30 }, { wch: 22 }, { wch: 16 }, { wch: 16 }]
+
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'Template')
+  XLSX.writeFile(wb, 'INTERN-PASS-Template-Import.xlsx')
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -98,41 +61,51 @@ export default function AdminImport() {
   const toast = useToast()
   const fileRef = useRef(null)
 
-  const [phase, setPhase] = useState('idle') // idle | preview | result
+  const [phase, setPhase] = useState('idle')   // idle | preview | result
   const [parsedRows, setParsedRows] = useState([])
   const [parseError, setParseError] = useState('')
   const [importResult, setImportResult] = useState(null)
-  const [showPasswords, setShowPasswords] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
 
   const interns = getAllInterns()
 
-  // ── File parsing ─────────────────────────────────────────────
+  // ── File parsing (xlsx only) ─────────────────────────────────
   const handleFile = (file) => {
     if (!file) return
     const ext = file.name.split('.').pop().toLowerCase()
-    if (!['csv', 'tsv', 'txt'].includes(ext)) {
-      setParseError('Format file tidak didukung. Gunakan CSV atau TSV.')
+    if (ext !== 'xlsx') {
+      setParseError('Format file harus Excel (.xlsx). File CSV tidak diterima.')
       return
     }
+    setParseError('')
+
     const reader = new FileReader()
     reader.onload = (e) => {
-      const text = e.target.result
-      const { headers, rows } = parseCSV(text)
-      if (rows.length === 0) {
-        setParseError('File kosong atau format tidak dikenali.')
-        return
+      try {
+        const data = new Uint8Array(e.target.result)
+        const wb = XLSX.read(data, { type: 'array' })
+        const sheetName = wb.SheetNames[0]
+        const ws = wb.Sheets[sheetName]
+        const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' })
+
+        if (rawRows.length === 0) {
+          setParseError('File kosong atau sheet pertama tidak memiliki data.')
+          return
+        }
+
+        const normalized = rawRows.map(normalizeRow).filter((r) => r.name || r.institution)
+        if (normalized.length === 0) {
+          setParseError('Kolom "Nama" tidak ditemukan. Pastikan menggunakan template yang disediakan.')
+          return
+        }
+
+        setParsedRows(normalized)
+        setPhase('preview')
+      } catch {
+        setParseError('File tidak dapat dibaca. Pastikan file adalah Excel (.xlsx) yang valid.')
       }
-      const normalized = rows.map(normalizeRow).filter((r) => r.name || r.email)
-      if (normalized.length === 0) {
-        setParseError('Tidak ditemukan kolom Nama/Email. Pastikan menggunakan template yang disediakan.')
-        return
-      }
-      setParseError('')
-      setParsedRows(normalized)
-      setPhase('preview')
     }
-    reader.readAsText(file, 'UTF-8')
+    reader.readAsArrayBuffer(file)
   }
 
   const handleInputChange = (e) => handleFile(e.target.files[0])
@@ -147,7 +120,7 @@ export default function AdminImport() {
     const result = importInterns(parsedRows)
     setImportResult(result)
     setPhase('result')
-    if (result.added > 0) toast.success(`${result.added} akun berhasil dibuat!`)
+    if (result.added > 0) toast.success(`${result.added} peserta berhasil ditambahkan!`)
     if (result.skipped > 0) toast.warning(`${result.skipped} baris dilewati.`)
   }
 
@@ -162,129 +135,153 @@ export default function AdminImport() {
   const handleDeleteIntern = (id) => {
     if (!window.confirm('Hapus akun intern ini? Aksi tidak dapat dibatalkan.')) return
     deleteIntern(id)
-    toast.success('Akun intern dihapus.')
+    toast.success('Data peserta berhasil dihapus.')
   }
 
-  // ── Render ───────────────────────────────────────────────────
+  // ── Shared card style ────────────────────────────────────────
+  const cardStyle = {
+    backgroundColor: 'var(--white)',
+    border: '1.5px solid var(--beige)',
+    borderRadius: '1rem',
+    padding: '1.25rem',
+  }
+
   return (
-    <div className="space-y-6 animate-fade-in w-full">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Import Data Magang</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Import data peserta magang dari file Excel/CSV. Setelah diimport, peserta cukup login menggunakan email dan password yang digenerate otomatis.
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text)' }}>Import Data Peserta Magang</h1>
+        <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: 2 }}>
+          Upload file Excel (.xlsx) untuk menambahkan data peserta magang secara massal.
         </p>
       </div>
 
       {/* Info alur */}
-      <div className="flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800">
-        <Info size={16} className="text-blue-500 mt-0.5 shrink-0" />
-        <div className="text-xs text-blue-700 dark:text-blue-300 space-y-1">
-          <p className="font-semibold">Alur registrasi:</p>
-          <ol className="list-decimal list-inside space-y-0.5 text-blue-600 dark:text-blue-400">
-            <li>Admin unduh template → isi data peserta magang di Excel</li>
-            <li>Simpan sebagai CSV → upload di halaman ini</li>
-            <li>Preview data → konfirmasi import</li>
-            <li>Sistem buat akun otomatis — peserta cukup login dengan email &amp; password yang tertera</li>
+      <div
+        style={{
+          display: 'flex', alignItems: 'flex-start', gap: '0.75rem',
+          padding: '1rem',
+          backgroundColor: '#eff6ff',
+          border: '1.5px solid #bfdbfe',
+          borderRadius: '0.75rem',
+        }}
+      >
+        <Info size={16} style={{ color: '#3b82f6', marginTop: 2, flexShrink: 0 }} />
+        <div style={{ fontSize: '0.8rem', color: '#1e40af' }}>
+          <p style={{ fontWeight: 600, marginBottom: 4 }}>Alur import:</p>
+          <ol style={{ paddingLeft: '1rem', lineHeight: 1.7 }}>
+            <li>Unduh template Excel → isi data peserta (nama, asal sekolah, unit, periode)</li>
+            <li>Upload file .xlsx di halaman ini</li>
+            <li>Preview & konfirmasi data</li>
+            <li>Sistem mencatat data peserta — QR Code didaftarkan terpisah oleh admin</li>
           </ol>
         </div>
       </div>
 
       {/* Template download */}
-      <div className="card p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-gray-800 dark:text-white">Template Import</p>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Unduh template CSV, isi data magang (nama, email, unit, area, periode, PIC, instansi), lalu upload kembali.
+      <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ flex: 1 }}>
+          <p style={{ fontWeight: 600, color: 'var(--text)', fontSize: '0.875rem' }}>Template Excel</p>
+          <p style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 2 }}>
+            Unduh template .xlsx, isi data peserta magang, lalu upload kembali.
           </p>
         </div>
         <button
           onClick={downloadTemplate}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl transition-colors shrink-0"
+          style={{
+            display: 'flex', alignItems: 'center', gap: '0.5rem',
+            padding: '0.625rem 1rem',
+            backgroundColor: 'var(--beige)',
+            border: '1.5px solid var(--teagreen)',
+            borderRadius: '0.75rem', cursor: 'pointer',
+            color: 'var(--text)', fontWeight: 500, fontSize: '0.875rem',
+            flexShrink: 0,
+          }}
+          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
+          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--beige)'}
         >
-          <Download size={16} /> Unduh Template
+          <Download size={15} /> Unduh Template Excel
         </button>
       </div>
 
-      {/* Upload area */}
+      {/* ── PHASE: idle — Upload area ─────────────────────────── */}
       {phase === 'idle' && (
         <div
           onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           onClick={() => fileRef.current?.click()}
-          className={`card p-10 text-center cursor-pointer transition-all border-2 border-dashed ${
-            isDragging
-              ? 'border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-              : 'border-gray-200 dark:border-gray-700 hover:border-primary-300 hover:bg-gray-50 dark:hover:bg-gray-800/50'
-          }`}
+          style={{
+            padding: '3rem 2rem', textAlign: 'center', cursor: 'pointer',
+            borderRadius: '1rem',
+            border: `2px dashed ${isDragging ? 'var(--teahover)' : 'var(--beige)'}`,
+            backgroundColor: isDragging ? 'var(--cornsilk)' : 'var(--white)',
+            transition: 'all 0.2s',
+          }}
         >
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,.tsv,.txt"
-            onChange={handleInputChange}
-            className="hidden"
-          />
-          <Upload size={36} className={`mx-auto mb-3 ${isDragging ? 'text-primary-500' : 'text-gray-300 dark:text-gray-600'}`} />
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {isDragging ? 'Lepas file di sini' : 'Klik atau drag & drop file CSV'}
+          <input ref={fileRef} type="file" accept=".xlsx" onChange={handleInputChange} style={{ display: 'none' }} />
+          <Upload size={40} style={{ margin: '0 auto 0.75rem', color: isDragging ? 'var(--teahover)' : 'var(--beige)' }} />
+          <p style={{ fontWeight: 600, color: 'var(--text)', fontSize: '0.95rem' }}>
+            {isDragging ? 'Lepas file di sini' : 'Klik atau drag & drop file Excel'}
           </p>
-          <p className="text-xs text-gray-400 mt-1">Format: .csv, .tsv — maks 5 MB</p>
+          <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: 4 }}>
+            Hanya format .xlsx yang diterima
+          </p>
           {parseError && (
-            <div className="mt-4 flex items-center gap-2 justify-center text-red-500">
+            <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: '#dc2626' }}>
               <AlertCircle size={15} />
-              <p className="text-sm">{parseError}</p>
+              <p style={{ fontSize: '0.875rem' }}>{parseError}</p>
             </div>
           )}
         </div>
       )}
 
-      {/* Preview */}
+      {/* ── PHASE: preview ────────────────────────────────────── */}
       {phase === 'preview' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <p style={{ fontWeight: 600, color: 'var(--text)', fontSize: '0.875rem' }}>
               Preview — {parsedRows.length} baris ditemukan
             </p>
-            <button onClick={handleReset} className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+            <button
+              onClick={handleReset}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer' }}
+            >
               <X size={13} /> Ganti file
             </button>
           </div>
 
-          <div className="card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-gray-50 dark:bg-gray-700/50">
-                  <tr className="text-gray-400 uppercase tracking-wide">
-                    <th className="text-left px-3 py-2.5 font-medium">#</th>
-                    <th className="text-left px-3 py-2.5 font-medium">Nama</th>
-                    <th className="text-left px-3 py-2.5 font-medium">Email</th>
-                    <th className="text-left px-3 py-2.5 font-medium">Unit</th>
-                    <th className="text-left px-3 py-2.5 font-medium">Area</th>
-                    <th className="text-left px-3 py-2.5 font-medium">Periode</th>
-                    <th className="text-left px-3 py-2.5 font-medium">PIC</th>
+          <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--cornsilk)', borderBottom: '1.5px solid var(--beige)' }}>
+                    {['#', 'Nama', 'Asal Sekolah / Universitas', 'Unit', 'Periode Mulai', 'Periode Selesai'].map((h) => (
+                      <th key={h} style={{ padding: '0.625rem 0.875rem', textAlign: 'left', color: 'var(--muted)', fontWeight: 600, fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                        {h}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                <tbody>
                   {parsedRows.map((row, i) => {
-                    const hasError = !row.name || !row.email
+                    const hasError = !row.name
                     return (
-                      <tr key={i} className={hasError ? 'bg-red-50 dark:bg-red-900/10' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}>
-                        <td className="px-3 py-2 text-gray-400">{i + 1}</td>
-                        <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">
-                          {row.name || <span className="text-red-400 italic">— kosong —</span>}
+                      <tr
+                        key={i}
+                        style={{
+                          borderBottom: '1px solid var(--beige)',
+                          backgroundColor: hasError ? '#fef2f2' : 'transparent',
+                        }}
+                      >
+                        <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)' }}>{i + 1}</td>
+                        <td style={{ padding: '0.5rem 0.875rem', fontWeight: 600, color: 'var(--text)' }}>
+                          {row.name || <span style={{ color: '#dc2626', fontStyle: 'italic', fontWeight: 400 }}>— kosong —</span>}
                         </td>
-                        <td className="px-3 py-2 text-gray-500 dark:text-gray-400">
-                          {row.email || <span className="text-red-400 italic">— kosong —</span>}
-                        </td>
-                        <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{row.unit || '-'}</td>
-                        <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{row.area || '-'}</td>
-                        <td className="px-3 py-2 text-gray-400 font-mono whitespace-nowrap">
-                          {row.period_start && row.period_end
-                            ? `${row.period_start} – ${row.period_end}`
-                            : '-'}
-                        </td>
-                        <td className="px-3 py-2 text-gray-400">{row.pic || '-'}</td>
+                        <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)' }}>{row.institution || '-'}</td>
+                        <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)' }}>{row.unit || '-'}</td>
+                        <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{row.period_start || '-'}</td>
+                        <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{row.period_end || '-'}</td>
                       </tr>
                     )
                   })}
@@ -293,16 +290,31 @@ export default function AdminImport() {
             </div>
           </div>
 
-          <div className="flex gap-3">
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
             <button
               onClick={handleImport}
-              className="flex-1 py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors"
+              style={{
+                flex: 1, padding: '0.75rem',
+                backgroundColor: 'var(--teagreen)',
+                border: '1.5px solid var(--teahover)',
+                borderRadius: '0.75rem', cursor: 'pointer',
+                color: 'var(--text)', fontWeight: 700, fontSize: '0.875rem',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teahover)'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
             >
-              <UserPlus size={17} /> Konfirmasi Import {parsedRows.length} Akun
+              <UserPlus size={17} /> Konfirmasi Import {parsedRows.length} Peserta
             </button>
             <button
               onClick={handleReset}
-              className="px-5 py-3 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              style={{
+                padding: '0.75rem 1.25rem',
+                backgroundColor: 'var(--white)',
+                border: '1.5px solid var(--beige)',
+                borderRadius: '0.75rem', cursor: 'pointer',
+                color: 'var(--muted)', fontWeight: 500, fontSize: '0.875rem',
+              }}
             >
               Batal
             </button>
@@ -310,74 +322,64 @@ export default function AdminImport() {
         </div>
       )}
 
-      {/* Result */}
+      {/* ── PHASE: result ─────────────────────────────────────── */}
       {phase === 'result' && importResult && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="card p-4 text-center">
-              <p className="text-2xl font-bold text-green-600 dark:text-green-400">{importResult.added}</p>
-              <p className="text-xs text-gray-400 mt-0.5">Akun Dibuat</p>
-            </div>
-            <div className="card p-4 text-center">
-              <p className="text-2xl font-bold text-yellow-500">{importResult.skipped}</p>
-              <p className="text-xs text-gray-400 mt-0.5">Dilewati</p>
-            </div>
-            <div className="card p-4 text-center">
-              <p className="text-2xl font-bold text-gray-700 dark:text-white">{importResult.added + importResult.skipped}</p>
-              <p className="text-xs text-gray-400 mt-0.5">Total Baris</p>
-            </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Stats */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+            {[
+              { label: 'Berhasil Ditambahkan', value: importResult.added, color: '#166534', bg: '#dcfce7' },
+              { label: 'Dilewati', value: importResult.skipped, color: '#854d0e', bg: '#fef9c3' },
+              { label: 'Total Baris', value: importResult.added + importResult.skipped, color: 'var(--text)', bg: 'var(--cornsilk)' },
+            ].map(({ label, value, color, bg }) => (
+              <div key={label} style={{ backgroundColor: bg, border: '1.5px solid var(--beige)', borderRadius: '0.75rem', padding: '1rem', textAlign: 'center' }}>
+                <p style={{ fontSize: '1.75rem', fontWeight: 700, color }}>{value}</p>
+                <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 2 }}>{label}</p>
+              </div>
+            ))}
           </div>
 
+          {/* Error list */}
           {importResult.errors.length > 0 && (
-            <div className="card p-4 space-y-2">
-              <p className="text-sm font-semibold text-yellow-600 dark:text-yellow-400 flex items-center gap-1.5">
+            <div style={{ ...cardStyle }}>
+              <p style={{ fontSize: '0.875rem', fontWeight: 600, color: '#854d0e', display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
                 <AlertCircle size={15} /> Peringatan
               </p>
-              <ul className="text-xs text-gray-500 dark:text-gray-400 space-y-1">
+              <ul style={{ fontSize: '0.78rem', color: 'var(--muted)', lineHeight: 1.7, paddingLeft: '0.5rem' }}>
                 {importResult.errors.map((e, i) => <li key={i}>• {e}</li>)}
               </ul>
             </div>
           )}
 
-          {/* Tabel akun yang baru dibuat + password default */}
+          {/* Tabel peserta berhasil diimport */}
           {importResult.importedUsers.length > 0 && (
-            <div className="card p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                  Akun Baru — Simpan Password Ini!
-                </p>
-                <button
-                  onClick={() => setShowPasswords(!showPasswords)}
-                  className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1"
-                >
-                  {showPasswords ? <EyeOff size={13} /> : <Eye size={13} />}
-                  {showPasswords ? 'Sembunyikan' : 'Tampilkan'} password
-                </button>
-              </div>
-              <p className="text-xs text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 p-2.5 rounded-lg">
-                ⚠ Password default hanya ditampilkan sekali. Catat dan bagikan ke masing-masing peserta magang.
+            <div style={cardStyle}>
+              <p style={{ fontWeight: 600, color: 'var(--text)', fontSize: '0.875rem', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <CheckCircle size={15} style={{ color: '#16a34a' }} /> Peserta Berhasil Ditambahkan
               </p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-gray-50 dark:bg-gray-700/50">
-                    <tr className="text-gray-400 uppercase tracking-wide">
-                      <th className="text-left px-3 py-2 font-medium">Nama</th>
-                      <th className="text-left px-3 py-2 font-medium">Email</th>
-                      <th className="text-left px-3 py-2 font-medium">Password Default</th>
-                      <th className="text-left px-3 py-2 font-medium">ID Magang</th>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: 'var(--cornsilk)', borderBottom: '1.5px solid var(--beige)' }}>
+                      {['Nama', 'Asal Sekolah / Universitas', 'Unit', 'Periode', 'ID Magang'].map((h) => (
+                        <th key={h} style={{ padding: '0.5rem 0.75rem', textAlign: 'left', color: 'var(--muted)', fontWeight: 600, fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                          {h}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                  <tbody>
                     {importResult.importedUsers.map((u) => (
-                      <tr key={u.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                        <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">{u.profile.name}</td>
-                        <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{u.email}</td>
-                        <td className="px-3 py-2 font-mono">
-                          {showPasswords
-                            ? <span className="text-primary-600 dark:text-primary-400">{u.password}</span>
-                            : <span className="text-gray-300">••••••</span>}
+                      <tr key={u.id} style={{ borderBottom: '1px solid var(--beige)' }}>
+                        <td style={{ padding: '0.5rem 0.75rem', fontWeight: 600, color: 'var(--text)' }}>{u.profile.name}</td>
+                        <td style={{ padding: '0.5rem 0.75rem', color: 'var(--muted)' }}>{u.profile.institution_name || '-'}</td>
+                        <td style={{ padding: '0.5rem 0.75rem', color: 'var(--muted)' }}>{u.profile.unit || '-'}</td>
+                        <td style={{ padding: '0.5rem 0.75rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                          {u.profile.period_start && u.profile.period_end
+                            ? `${u.profile.period_start} – ${u.profile.period_end}`
+                            : '-'}
                         </td>
-                        <td className="px-3 py-2 text-gray-400 font-mono">{u.profile.intern_id}</td>
+                        <td style={{ padding: '0.5rem 0.75rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{u.profile.intern_id}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -388,65 +390,90 @@ export default function AdminImport() {
 
           <button
             onClick={handleReset}
-            className="btn-secondary text-sm flex items-center gap-2"
+            style={{
+              alignSelf: 'flex-start',
+              display: 'flex', alignItems: 'center', gap: '0.5rem',
+              padding: '0.625rem 1.25rem',
+              backgroundColor: 'var(--beige)',
+              border: '1.5px solid var(--teagreen)',
+              borderRadius: '0.75rem', cursor: 'pointer',
+              color: 'var(--text)', fontWeight: 500, fontSize: '0.875rem',
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--beige)'}
           >
             <Upload size={15} /> Import File Lain
           </button>
         </div>
       )}
 
-      {/* Daftar intern yang sudah ada */}
-      <div className="card p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-            Peserta Magang Terdaftar ({interns.length})
-          </h2>
-        </div>
-        {interns.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-4">Belum ada peserta terdaftar.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-gray-50 dark:bg-gray-700/50">
-                <tr className="text-gray-400 uppercase tracking-wide">
-                  <th className="text-left px-3 py-2.5 font-medium">Nama</th>
-                  <th className="text-left px-3 py-2.5 font-medium">ID</th>
-                  <th className="text-left px-3 py-2.5 font-medium">Unit</th>
-                  <th className="text-left px-3 py-2.5 font-medium">PIC</th>
-                  <th className="text-left px-3 py-2.5 font-medium">Periode</th>
-                  <th className="px-3 py-2.5" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {interns.map((intern) => (
-                  <tr key={intern.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                    <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">{intern.name}</td>
-                    <td className="px-3 py-2 font-mono text-gray-400">{intern.intern_id}</td>
-                    <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{intern.unit || '-'}</td>
-                    <td className="px-3 py-2 text-gray-400">{intern.pic || '-'}</td>
-                    <td className="px-3 py-2 text-gray-400 font-mono whitespace-nowrap">
-                      {intern.period_start && intern.period_end
-                        ? `${intern.period_start} – ${intern.period_end}`
-                        : '-'}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      {/* Hanya intern yang di-import (bukan mock) yang bisa dihapus */}
-                      {intern.id.startsWith('intern-') && !intern.id.includes('001') && (
-                        <button
-                          onClick={() => handleDeleteIntern(intern.id)}
-                          className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                          title="Hapus akun"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* ── Daftar peserta terdaftar ──────────────────────────── */}
+      <div style={phase === 'idle' ? undefined : { marginTop: '0.5rem' }}>
+        <div style={cardStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+            <h2 style={{ fontWeight: 600, color: 'var(--text)', fontSize: '0.875rem' }}>
+              Peserta Magang Terdaftar ({interns.length})
+            </h2>
           </div>
-        )}
+
+          {interns.length === 0 ? (
+            <p style={{ fontSize: '0.875rem', color: 'var(--muted)', textAlign: 'center', padding: '2rem 0' }}>
+              Belum ada peserta terdaftar.
+            </p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--cornsilk)', borderBottom: '1.5px solid var(--beige)' }}>
+                    {['Nama', 'Asal Sekolah / Universitas', 'Unit', 'Periode', 'ID Magang', ''].map((h, i) => (
+                      <th key={i} style={{ padding: '0.625rem 0.875rem', textAlign: i === 5 ? 'right' : 'left', color: 'var(--muted)', fontWeight: 600, fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {interns.map((intern) => (
+                    <tr
+                      key={intern.id}
+                      style={{ borderBottom: '1px solid var(--beige)' }}
+                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--cornsilk)'}
+                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <td style={{ padding: '0.5rem 0.875rem', fontWeight: 600, color: 'var(--text)' }}>{intern.name}</td>
+                      <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)' }}>{intern.institution_name || intern.institution || '-'}</td>
+                      <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)' }}>{intern.unit || '-'}</td>
+                      <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                        {intern.period_start && intern.period_end
+                          ? `${intern.period_start} – ${intern.period_end}`
+                          : '-'}
+                      </td>
+                      <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{intern.intern_id}</td>
+                      <td style={{ padding: '0.5rem 0.875rem', textAlign: 'right' }}>
+                        {/* Hanya intern yang di-import (bukan mock default) yang bisa dihapus */}
+                        {intern.id.startsWith('intern-') && intern.id !== 'intern-001' && (
+                          <button
+                            onClick={() => handleDeleteIntern(intern.id)}
+                            title="Hapus"
+                            style={{
+                              padding: '0.3rem', borderRadius: '0.4rem',
+                              border: 'none', backgroundColor: 'transparent',
+                              cursor: 'pointer', color: 'var(--muted)',
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#fee2e2'; e.currentTarget.style.color = '#dc2626' }}
+                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

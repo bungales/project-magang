@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { Eye, EyeOff, LogIn, Plane } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Eye, EyeOff, LogIn, Plane, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
@@ -19,18 +19,17 @@ export default function LoginPage() {
     setError('')
     const result = await login(form.email, form.password)
     if (result.success) {
-      toast.success('Login berhasil! Selamat datang di INTERN-PASS.')
-      if (result.profile.role === 'admin') navigate('/admin')
-      else navigate('/intern')
+      if (result.profile.role === 'admin') {
+        toast.success('Login berhasil! Selamat datang, Admin.')
+        navigate('/admin')
+      } else {
+        // Bukan admin — kembalikan ke halaman scan
+        toast.info('Halaman ini khusus admin. Gunakan QR Code untuk absensi.')
+        navigate('/')
+      }
     } else {
       setError(result.error)
     }
-  }
-
-  const inputStyle = {
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    borderColor: 'var(--teagreen)',
-    color: 'var(--text)',
   }
 
   return (
@@ -52,7 +51,7 @@ export default function LoginPage() {
           <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
             Internship Presence &amp; Attendance Scanning System
           </p>
-          <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Sultan Syarif Kasim II Airport</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Sultan Syarif Kasim II Airport · Unit GAGS</p>
         </div>
 
         {/* Card */}
@@ -63,7 +62,10 @@ export default function LoginPage() {
             border: '1.5px solid var(--beige)',
           }}
         >
-          <h2 className="text-xl font-bold mb-6" style={{ color: 'var(--text)' }}>Masuk ke Akun</h2>
+          <h2 className="text-xl font-bold mb-1" style={{ color: 'var(--text)' }}>Login Admin</h2>
+          <p className="text-xs mb-6" style={{ color: 'var(--muted)' }}>
+            Halaman ini khusus untuk pihak GAGS yang mengelola data magang.
+          </p>
 
           {error && (
             <div className="rounded-xl p-3 mb-4" style={{ backgroundColor: 'rgba(220,38,38,0.15)', border: '1px solid rgba(220,38,38,0.4)' }}>
@@ -112,14 +114,13 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 text-center">
-            <p className="text-sm" style={{ color: 'var(--muted)' }}>
-              Belum punya akun?{' '}
-              <Link to="/register" className="font-bold hover:underline" style={{ color: 'var(--text)' }}>
-                Daftar di sini
-              </Link>
-            </p>
-          </div>
+          <button
+            onClick={() => navigate('/')}
+            className="mt-5 w-full py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-all"
+            style={{ color: 'var(--muted)', border: '1.5px solid var(--beige)', backgroundColor: 'transparent' }}
+          >
+            <ArrowLeft size={15} /> Kembali ke Halaman Scan
+          </button>
         </div>
       </div>
     </div>

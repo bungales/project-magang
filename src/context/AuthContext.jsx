@@ -184,7 +184,8 @@ export function AuthProvider({ children }) {
     return allUsers.find((u) => u.profile.qr_code === qrCode)
   }
 
-  // ── Import batch dari CSV/Excel (dipanggil admin GAGS) ───
+  // ── Import batch dari Excel (dipanggil admin GAGS) ──────
+  // Peserta tidak login — email tidak diperlukan.
   const importInterns = (rows) => {
     const allUsers = [...MOCK_USERS, ...registeredUsers]
     const results = { added: 0, skipped: 0, errors: [] }
@@ -194,27 +195,20 @@ export function AuthProvider({ children }) {
 
     rows.forEach((row, idx) => {
       const lineNo = idx + 1
-      if (!row.name || !row.email) {
-        results.errors.push(`Baris ${lineNo}: nama dan email wajib diisi.`)
-        results.skipped++
-        return
-      }
-      const exists = [...allUsers, ...toAdd].find((u) => u.email === row.email)
-      if (exists) {
-        results.errors.push(`Baris ${lineNo}: email ${row.email} sudah terdaftar.`)
+      if (!row.name) {
+        results.errors.push(`Baris ${lineNo}: nama wajib diisi.`)
         results.skipped++
         return
       }
       const newId = `intern-${Date.now()}-${idx}`
       const internId = `MGG-2026-${String(allUsers.length + toAdd.length + 1).padStart(3, '0')}`
-      const defaultPassword = internId.slice(-6).replace('-', '') || 'intern123'
-      const institutionName = row.institution || ''
+      const institutionName = row.institution || row.institution_name || ''
       if (institutionName) newInstitutionNames.add(institutionName)
 
       toAdd.push({
         id: newId,
-        email: row.email,
-        password: defaultPassword,
+        email: row.email || `${newId}@intern.local`,
+        password: 'intern123',
         profile: {
           id: newId,
           name: row.name,
@@ -229,7 +223,6 @@ export function AuthProvider({ children }) {
           pic: row.pic || '',
           qr_code: null,
           avatar: null,
-          imported_password: defaultPassword,
         },
       })
       results.added++
