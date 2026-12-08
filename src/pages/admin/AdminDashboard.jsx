@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { Users, Clock, TrendingUp, AlertCircle, CheckCircle, Calendar } from 'lucide-react'
 import { useAttendance } from '../../context/AttendanceContext'
 import { useAuth } from '../../context/AuthContext'
@@ -12,8 +13,28 @@ const statusLabel = { ontime: 'Tepat Waktu', late: 'Terlambat', early_leave: 'Pu
 export default function AdminDashboard() {
   const { attendances, getStats } = useAttendance()
   const { getAllInterns } = useAuth()
+  const [interns, setInterns] = useState([])
+
+  useEffect(() => {
+    let mounted = true
+    const fetchInterns = async () => {
+      try {
+        const data = await getAllInterns()
+        if (mounted) {
+          setInterns(Array.isArray(data) ? data : [])
+        }
+      } catch (err) {
+        console.error('Gagal mengambil total anak magang:', err)
+        if (mounted) setInterns([])
+      }
+    }
+    fetchInterns()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
   const stats = getStats()
-  const interns = getAllInterns()
   const now = getJakartaTime()
 
   const todayRecords = attendances

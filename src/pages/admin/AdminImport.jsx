@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import * as XLSX from 'xlsx'
 import { Upload, Download, CheckCircle, AlertCircle, UserPlus, X, Info, Trash2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -29,11 +29,30 @@ const FIELD_MAP = {
   'tanggal selesai': 'period_end',
 }
 
+function normalizeDateValue(val) {
+  if (val === null || val === undefined || val === '') return ''
+  // Jika Excel menyimpan tanggal sebagai angka serial (misal 46204)
+  if (typeof val === 'number' && val > 20000) {
+    const parsed = XLSX.SSF.parse_date_code(val)
+    if (parsed && parsed.y && parsed.m && parsed.d) {
+      const mm = String(parsed.m).padStart(2, '0')
+      const dd = String(parsed.d).padStart(2, '0')
+      return `${parsed.y}-${mm}-${dd}`
+    }
+  }
+  return String(val).trim()
+}
+
 function normalizeRow(raw) {
   const out = {}
   Object.keys(raw).forEach((k) => {
     const mapped = FIELD_MAP[k.toLowerCase().trim()]
-    if (mapped) out[mapped] = String(raw[k] ?? '').trim()
+    if (!mapped) return
+    if (mapped === 'period_start' || mapped === 'period_end') {
+      out[mapped] = normalizeDateValue(raw[k])
+    } else {
+      out[mapped] = String(raw[k] ?? '').trim()
+    }
   })
   return out
 }
@@ -61,13 +80,32 @@ export default function AdminImport() {
   const toast = useToast()
   const fileRef = useRef(null)
 
-  const [phase, setPhase] = useState('idle')   // idle | preview | result
+  const [phase, setPhase] = useState('idle') // idle | preview | result
   const [parsedRows, setParsedRows] = useState([])
   const [parseError, setParseError] = useState('')
   const [importResult, setImportResult] = useState(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  const interns = getAllInterns()
+  const [interns, setInterns] = useState([])
+  const [loadingInterns, setLoadingInterns] = useState(true)
+
+  const loadInterns = useCallback(async () => {
+    try {
+      setLoadingInterns(true)
+      const list = await getAllInterns()
+      setInterns(Array.isArray(list) ? list : [])
+    } catch (err) {
+      console.error('Gagal memuat daftar peserta:', err)
+      setInterns([])
+    } finally {
+      setLoadingInterns(false)
+    }
+  }, [getAllInterns])
+
+  useEffect(() => {
+    loadInterns()
+  }, [loadInterns])
 
   // ── File parsing (xlsx only) ─────────────────────────────────
   const handleFile = (file) => {
@@ -116,12 +154,26 @@ export default function AdminImport() {
   }
 
   // ── Import confirm ───────────────────────────────────────────
-  const handleImport = () => {
-    const result = importInterns(parsedRows)
-    setImportResult(result)
-    setPhase('result')
-    if (result.added > 0) toast.success(`${result.added} peserta berhasil ditambahkan!`)
-    if (result.skipped > 0) toast.warning(`${result.skipped} baris dilewati.`)
+  const handleImport = async () => {
+    if (submitting) return
+    try {
+      setSubmitting(true)
+      const result = await importInterns(parsedRows)
+      setImportResult(result)
+      setPhase('result')
+      if (result.added > 0) {
+        toast.success(`${result.added} peserta berhasil ditambahkan!`)
+        await loadInterns()
+      }
+      if (result.skipped > 0) {
+        toast.warning(`${result.skipped} baris dilewati.`)
+      }
+    } catch (err) {
+      console.error('Gagal mengimport peserta:', err)
+      toast.error(err.message || 'Terjadi kesalahan saat mengimport data.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleReset = () => {
@@ -132,10 +184,16 @@ export default function AdminImport() {
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  const handleDeleteIntern = (id) => {
-    if (!window.confirm('Hapus akun intern ini? Aksi tidak dapat dibatalkan.')) return
-    deleteIntern(id)
-    toast.success('Data peserta berhasil dihapus.')
+  const handleDeleteIntern = async (id) => {
+    if (!window.confirm('Hapus data peserta ini? Aksi tidak dapat dibatalkan.')) return
+    try {
+      await deleteIntern(id)
+      toast.success('Data peserta berhasil dihapus.')
+      await loadInterns()
+    } catch (err) {
+      console.error('Gagal menghapus peserta:', err)
+      toast.error(err.message || 'Gagal menghapus data peserta.')
+    }
   }
 
   // ── Shared card style ────────────────────────────────────────
@@ -172,7 +230,7 @@ export default function AdminImport() {
           <ol style={{ paddingLeft: '1rem', lineHeight: 1.7 }}>
             <li>Unduh template Excel → isi data peserta (nama, asal sekolah, unit, periode)</li>
             <li>Upload file .xlsx di halaman ini</li>
-            <li>Preview & konfirmasi data</li>
+            <li>Preview &amp; konfirmasi data</li>
             <li>Sistem mencatat data peserta — QR Code didaftarkan terpisah oleh admin</li>
           </ol>
         </div>
@@ -197,8 +255,8 @@ export default function AdminImport() {
             color: 'var(--text)', fontWeight: 500, fontSize: '0.875rem',
             flexShrink: 0,
           }}
-          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
-          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--beige)'}
+          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--teagreen)' }}
+          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--beige)' }}
         >
           <Download size={15} /> Unduh Template Excel
         </button>
@@ -245,6 +303,7 @@ export default function AdminImport() {
             </p>
             <button
               onClick={handleReset}
+              disabled={submitting}
               style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer' }}
             >
               <X size={13} /> Ganti file
@@ -293,21 +352,25 @@ export default function AdminImport() {
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <button
               onClick={handleImport}
+              disabled={submitting}
               style={{
                 flex: 1, padding: '0.75rem',
                 backgroundColor: 'var(--teagreen)',
                 border: '1.5px solid var(--teahover)',
-                borderRadius: '0.75rem', cursor: 'pointer',
+                borderRadius: '0.75rem',
+                cursor: submitting ? 'not-allowed' : 'pointer',
+                opacity: submitting ? 0.6 : 1,
                 color: 'var(--text)', fontWeight: 700, fontSize: '0.875rem',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
               }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teahover)'}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
+              onMouseEnter={(e) => { if (!submitting) e.currentTarget.style.backgroundColor = 'var(--teahover)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--teagreen)' }}
             >
-              <UserPlus size={17} /> Konfirmasi Import {parsedRows.length} Peserta
+              <UserPlus size={17} /> {submitting ? 'Mengimport...' : `Konfirmasi Import ${parsedRows.length} Peserta`}
             </button>
             <button
               onClick={handleReset}
+              disabled={submitting}
               style={{
                 padding: '0.75rem 1.25rem',
                 backgroundColor: 'var(--white)',
@@ -399,8 +462,8 @@ export default function AdminImport() {
               borderRadius: '0.75rem', cursor: 'pointer',
               color: 'var(--text)', fontWeight: 500, fontSize: '0.875rem',
             }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--beige)'}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--teagreen)' }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--beige)' }}
           >
             <Upload size={15} /> Import File Lain
           </button>
@@ -416,7 +479,11 @@ export default function AdminImport() {
             </h2>
           </div>
 
-          {interns.length === 0 ? (
+          {loadingInterns ? (
+            <p style={{ fontSize: '0.875rem', color: 'var(--muted)', textAlign: 'center', padding: '2rem 0' }}>
+              Memuat data peserta...
+            </p>
+          ) : interns.length === 0 ? (
             <p style={{ fontSize: '0.875rem', color: 'var(--muted)', textAlign: 'center', padding: '2rem 0' }}>
               Belum ada peserta terdaftar.
             </p>
@@ -437,8 +504,8 @@ export default function AdminImport() {
                     <tr
                       key={intern.id}
                       style={{ borderBottom: '1px solid var(--beige)' }}
-                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--cornsilk)'}
-                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--cornsilk)' }}
+                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
                     >
                       <td style={{ padding: '0.5rem 0.875rem', fontWeight: 600, color: 'var(--text)' }}>{intern.name}</td>
                       <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)' }}>{intern.institution_name || intern.institution || '-'}</td>
@@ -450,8 +517,7 @@ export default function AdminImport() {
                       </td>
                       <td style={{ padding: '0.5rem 0.875rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{intern.intern_id}</td>
                       <td style={{ padding: '0.5rem 0.875rem', textAlign: 'right' }}>
-                        {/* Hanya intern yang di-import (bukan mock default) yang bisa dihapus */}
-                        {intern.id.startsWith('intern-') && intern.id !== 'intern-001' && (
+                        {Boolean(intern.id) && (
                           <button
                             onClick={() => handleDeleteIntern(intern.id)}
                             title="Hapus"

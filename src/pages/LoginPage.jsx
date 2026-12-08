@@ -107,10 +107,11 @@ export default function LoginPage() {
             </div>
 
             <button
-              type="submit" disabled={loading}
-              className="btn-primary w-full py-3.5 text-base"
+              type="submit"
+              disabled={loading}
+              className="btn-primary w-full py-2.5 text-sm flex items-center justify-center gap-2"
             >
-              {loading ? <LoadingSpinner size="sm" /> : <><LogIn size={18} /> Masuk</>}
+              {loading ? <LoadingSpinner size="sm" /> : <><LogIn size={17} /> Masuk</>}
             </button>
           </form>
 

@@ -1,15 +1,10 @@
 /**
  * ScanPage — Halaman awal sistem
- * Menampilkan kotak scan QR Code peserta magang.
- * Tombol "Masuk sebagai Admin" ada di bawah kotak.
- *
- * Alur:
- *  1. Kamera aktif → scan QR Code
- *  2. QR valid → tampilkan AttendanceForm
- *  2. QR tidak valid → tampilkan pesan error, bisa coba lagi
+ * Memindai QR Code asli menggunakan kamera perangkat (html5-qrcode).
  */
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Html5Qrcode } from 'html5-qrcode'
 import { QrCode, Camera, CameraOff, LogIn, Plane, AlertCircle, RefreshCw } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import AttendanceForm from '../components/attendance/AttendanceForm'
@@ -21,26 +16,32 @@ export default function ScanPage() {
 
   const [phase, setPhase] = useState('scan')           // 'scan' | 'attendance'
   const [scanning, setScanning] = useState(false)
+  const [verifying, setVerifying] = useState(false)
   const [scannedProfile, setScannedProfile] = useState(null)
   const [cameraError, setCameraError] = useState('')
   const [invalidMsg, setInvalidMsg] = useState('')
 
-  const videoRef = useRef(null)
-  const streamRef = useRef(null)
-  const timerRef = useRef(null)
+  const scannerRef = useRef(null)
+  const isProcessingRef = useRef(false)
 
   useEffect(() => {
-    return () => stopCamera()
+    return () => {
+      stopCamera()
+    }
   }, [])
 
-  const stopCamera = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop())
-      streamRef.current = null
+  const stopCamera = async () => {
+    if (scannerRef.current) {
+      try {
+        if (scannerRef.current.isScanning) {
+          await scannerRef.current.stop()
+        }
+        scannerRef.current.clear()
+      } catch (err) {
+        console.warn('Stop scanner info:', err)
+      } finally {
+        scannerRef.current = null
+      }
     }
     setScanning(false)
   }
@@ -48,36 +49,72 @@ export default function ScanPage() {
   const startCamera = async () => {
     setCameraError('')
     setInvalidMsg('')
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
+    isProcessingRef.current = false
+    setScanning(true)
+
+    setTimeout(async () => {
+      try {
+        const html5QrCode = new Html5Qrcode('qr-reader', { verbose: false })
+        scannerRef.current = html5QrCode
+
+        const config = {
+          fps: 15,
+          disableFlip: false,
+        }
+
+        const onSuccess = async (decodedText) => {
+          if (isProcessingRef.current) return
+          isProcessingRef.current = true
+          await processQrCode(decodedText)
+        }
+
+        try {
+          await html5QrCode.start({ facingMode: 'environment' }, config, onSuccess, () => {})
+        } catch {
+          const cameras = await Html5Qrcode.getCameras()
+          if (cameras && cameras.length > 0) {
+            await html5QrCode.start(cameras[0].id, config, onSuccess, () => {})
+          } else {
+            throw new Error('Kamera tidak ditemukan.')
+          }
+        }
+      } catch (err) {
+        console.error('Camera start error:', err)
+        setScanning(false)
+        setCameraError('Tidak dapat mengakses kamera perangkat. Pastikan izin kamera aktif.')
       }
-      setScanning(true)
-      scheduleDemoScan()
-    } catch {
-      setCameraError('Tidak dapat mengakses kamera perangkat.')
-    }
+    }, 100)
   }
 
-  const scheduleDemoScan = () => {
-    timerRef.current = setTimeout(() => {
-      processQrCode('MGG-2026-001-QR')
-    }, 2500)
-  }
+  const processQrCode = async (code) => {
+    const trimmed = String(code || '').trim()
+    await stopCamera()
 
-  const processQrCode = (code) => {
-    stopCamera()
-    const found = findByQrCode(code)
-    if (!found) {
-      setInvalidMsg('QR Code tidak valid atau tidak terdaftar dalam sistem.')
+    if (!trimmed) {
+      setInvalidMsg('Kode QR tidak terbaca.')
+      isProcessingRef.current = false
       return
     }
-    setScannedProfile(found.profile)
-    setPhase('attendance')
+
+    try {
+      setVerifying(true)
+      setInvalidMsg('')
+      const found = await findByQrCode(trimmed)
+
+      if (!found || !found.profile) {
+        setInvalidMsg(`QR Code "${trimmed}" tidak valid atau belum terdaftar dalam sistem.`)
+        return
+      }
+
+      setScannedProfile(found.profile)
+      setPhase('attendance')
+    } catch (err) {
+      console.error('Gagal verifikasi QR:', err)
+      setInvalidMsg(err?.message || 'Gagal memverifikasi QR Code ke server.')
+    } finally {
+      setVerifying(false)
+      isProcessingRef.current = false
+    }
   }
 
   const handleReset = () => {
@@ -86,6 +123,7 @@ export default function ScanPage() {
     setInvalidMsg('')
     setCameraError('')
     setScanning(false)
+    isProcessingRef.current = false
   }
 
   // ── Halaman absensi setelah QR valid ─────────────────────
@@ -103,6 +141,20 @@ export default function ScanPage() {
         backgroundPosition: 'center',
       }}
     >
+      {/* CSS agar video kamera html5-qrcode mengisi penuh kotak bujur sangkar */}
+      <style>{`
+        #qr-reader {
+          width: 100% !important;
+          height: 100% !important;
+          border: none !important;
+        }
+        #qr-reader video {
+          width: 100% !important;
+          height: 100% !important;
+          object-fit: cover !important;
+        }
+      `}</style>
+
       {/* Logo & judul */}
       <div className="text-center mb-8">
         <div
@@ -140,29 +192,28 @@ export default function ScanPage() {
             width: '100%',
             aspectRatio: '1 / 1',
             backgroundColor: '#111827',
+            overflow: 'hidden',
           }}
         >
           {scanning ? (
             <>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              <div
+                id="qr-reader"
+                style={{ width: '100%', height: '100%' }}
               />
-              {/* Bingkai scan */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="relative w-52 h-52">
-                  <div className="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-green-400 rounded-tl-sm" />
-                  <div className="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-green-400 rounded-tr-sm" />
-                  <div className="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-green-400 rounded-bl-sm" />
-                  <div className="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-green-400 rounded-br-sm" />
-                  <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-green-400/70 animate-pulse" />
+              {/* Overlay indikator aktif memindai */}
+              <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div className="relative w-56 h-56">
+                  <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-green-400 rounded-tl-sm" />
+                  <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-green-400 rounded-tr-sm" />
+                  <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-green-400 rounded-bl-sm" />
+                  <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-green-400 rounded-br-sm" />
+                  <div className="absolute top-1/2 left-2 right-2 h-0.5 bg-green-400 animate-pulse" />
                 </div>
               </div>
-              <div className="absolute bottom-3 left-0 right-0 text-center">
-                <span className="text-white text-xs bg-black/50 px-3 py-1 rounded-full">
-                  Arahkan kamera ke QR Code
+              <div className="absolute bottom-3 left-0 right-0 text-center pointer-events-none z-10">
+                <span className="text-white text-xs bg-black/60 px-3 py-1 rounded-full">
+                  Arahkan QR Code ke dalam kotak kamera
                 </span>
               </div>
             </>
@@ -177,7 +228,7 @@ export default function ScanPage() {
             >
               <QrCode size={72} style={{ opacity: 0.18, color: '#9ca3af' }} />
               <p style={{ fontSize: '0.875rem', color: '#6b7280', opacity: 0.7 }}>
-                Tekan tombol untuk mulai scan
+                {verifying ? 'Memverifikasi QR Code...' : 'Tekan tombol untuk mulai scan'}
               </p>
             </div>
           )}
@@ -216,7 +267,8 @@ export default function ScanPage() {
           {/* Tombol scan / stop */}
           <button
             onClick={scanning ? stopCamera : startCamera}
-            className="w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95"
+            disabled={verifying}
+            className="w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
             style={
               scanning
                 ? { backgroundColor: '#ef4444', color: '#fff' }

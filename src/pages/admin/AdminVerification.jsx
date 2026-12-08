@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   ShieldCheck, CheckCircle, XCircle, Search,
-  AlertTriangle, Ban, FileText,
+  AlertTriangle, Ban, FileText, Camera, X,
 } from 'lucide-react'
 import { useAttendance } from '../../context/AttendanceContext'
 import { useAuth } from '../../context/AuthContext'
@@ -13,7 +13,7 @@ import { SHIFTS } from '../../lib/constants'
 const REJECTION_THRESHOLD = 3
 
 // ── Panel catatan penolakan (muncul inline per kartu) ─────────
-function RejectionPanel({ record, onConfirm, onCancel, rejectionCount }) {
+function RejectionPanel({ record, onConfirm, onCancel, rejectionCount, submitting }) {
   const [notes, setNotes] = useState('')
   const [touched, setTouched] = useState(false)
   const isNearLimit = rejectionCount >= REJECTION_THRESHOLD
@@ -21,7 +21,7 @@ function RejectionPanel({ record, onConfirm, onCancel, rejectionCount }) {
 
   const handleSubmit = () => {
     setTouched(true)
-    if (!notes.trim()) return
+    if (!notes.trim() || submitting) return
     onConfirm(notes)
   }
 
@@ -76,12 +76,14 @@ function RejectionPanel({ record, onConfirm, onCancel, rejectionCount }) {
       <div className="flex gap-2">
         <button
           onClick={handleSubmit}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-xl transition-colors"
+          disabled={submitting}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
         >
-          <XCircle size={15} /> Simpan Penolakan
+          <XCircle size={15} /> {submitting ? 'Menyimpan...' : 'Simpan Penolakan'}
         </button>
         <button
           onClick={onCancel}
+          disabled={submitting}
           className="px-4 py-2 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 text-sm rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
         >
           Batal
@@ -99,49 +101,86 @@ export default function AdminVerification() {
 
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('pending')
-  // ID record yang sedang dalam mode "input catatan penolakan"
   const [rejectingId, setRejectingId] = useState(null)
-  // Banner blacklist
+  const [submittingId, setSubmittingId] = useState(null)
   const [blacklistAlert, setBlacklistAlert] = useState(null)
+  const [zoomPhoto, setZoomPhoto] = useState(null)
 
-  const data = attendances
+  const safeAttendances = Array.isArray(attendances) ? attendances : []
+
+  const getRejectionCount = (userId) => {
+    if (typeof countRejections === 'function') {
+      const res = countRejections(userId)
+      if (typeof res === 'number') return res
+    }
+    return safeAttendances.filter(
+      (a) => a.user_id === userId && a.verification_status === 'rejected'
+    ).length
+  }
+
+  const data = safeAttendances
     .filter((a) => {
       if (filter !== 'all' && a.verification_status !== filter) return false
-      if (search && !a.user_name.toLowerCase().includes(search.toLowerCase())) return false
+      if (search && !a.user_name?.toLowerCase().includes(search.toLowerCase())) return false
       return true
     })
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
 
-  const pendingCount = attendances.filter((a) => a.verification_status === 'pending').length
+  const pendingCount = safeAttendances.filter((a) => a.verification_status === 'pending').length
 
   // ── Setujui ───────────────────────────────────────────────
-  const handleApprove = (record) => {
-    const result = verifyAttendance(record.id, 'approved', '', adminProfile?.name || 'Admin', null)
-    if (result.success) toast.success(`Absensi ${record.user_name} disetujui (ACC).`)
+  const handleApprove = async (record) => {
+    try {
+      setSubmittingId(record.id)
+      const result = await verifyAttendance(
+        record.id,
+        'approved',
+        '',
+        adminProfile?.name || 'Admin',
+        null
+      )
+      if (result?.success !== false) {
+        toast.success(`Absensi ${record.user_name} disetujui (ACC).`)
+      } else {
+        toast.error(result.error || 'Gagal menyetujui absensi.')
+      }
+    } catch (error) {
+      console.error('Gagal approve absensi:', error)
+      toast.error(error.message || 'Gagal menyetujui absensi.')
+    } finally {
+      setSubmittingId(null)
+    }
   }
 
   // ── Konfirmasi penolakan setelah catatan diisi ────────────
-  const handleRejectConfirm = (record, notes) => {
-    const result = verifyAttendance(
-      record.id,
-      'rejected',
-      notes,
-      adminProfile?.name || 'Admin',
-      triggerBlacklist
-    )
+  const handleRejectConfirm = async (record, notes) => {
+    try {
+      setSubmittingId(record.id)
+      const result = await verifyAttendance(
+        record.id,
+        'rejected',
+        notes,
+        adminProfile?.name || 'Admin',
+        triggerBlacklist
+      )
 
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
+      if (result && result.success === false) {
+        toast.error(result.error || 'Gagal menolak absensi.')
+        return
+      }
 
-    setRejectingId(null)
-    toast.error(`Absensi ${record.user_name} ditolak.`)
+      setRejectingId(null)
+      toast.error(`Absensi ${record.user_name} ditolak.`)
 
-    // Tampilkan banner blacklist jika terpicu
-    if (result.blacklistTriggered) {
-      setBlacklistAlert(result.blacklistInstitution)
-      setTimeout(() => setBlacklistAlert(null), 10000)
+      if (result?.blacklistTriggered) {
+        setBlacklistAlert(result.blacklistInstitution)
+        setTimeout(() => setBlacklistAlert(null), 10000)
+      }
+    } catch (error) {
+      console.error('Gagal menolak absensi:', error)
+      toast.error(error.message || 'Gagal menolak absensi.')
+    } finally {
+      setSubmittingId(null)
     }
   }
 
@@ -189,7 +228,10 @@ export default function AdminVerification() {
         ].map(({ key, label }) => (
           <button
             key={key}
-            onClick={() => { setFilter(key); setRejectingId(null) }}
+            onClick={() => {
+              setFilter(key)
+              setRejectingId(null)
+            }}
             className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
               filter === key
                 ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
@@ -221,8 +263,9 @@ export default function AdminVerification() {
       ) : (
         <div className="space-y-3">
           {data.map((record) => {
-            const rejectionCount = countRejections(record.user_id)
+            const rejectionCount = getRejectionCount(record.user_id)
             const isRejecting = rejectingId === record.id
+            const isSubmitting = submittingId === record.id
 
             return (
               <div key={record.id} className="card p-4">
@@ -259,7 +302,7 @@ export default function AdminVerification() {
                   <div>
                     <p className="text-xs text-gray-400">Shift</p>
                     <p className="font-medium text-gray-700 dark:text-gray-300 text-xs">
-                      {SHIFTS[record.shift]?.label || record.shift}
+                      {SHIFTS[record.shift]?.label || record.shift_label || record.shift}
                     </p>
                   </div>
                   <div>
@@ -284,12 +327,40 @@ export default function AdminVerification() {
                           })
                         : '-'}
                     </p>
+                    {record.clock_out_status === 'early_leave' && (
+                      <Badge color="yellow">Pulang Cepat</Badge>
+                    )}
                   </div>
                 </div>
 
+                {/* Foto Bukti Clock In */}
+                {record.clock_in_photo && (
+                  <div className="mb-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setZoomPhoto({
+                          url: record.clock_in_photo,
+                          title: `Foto Bukti Absensi — ${record.user_name} (${record.date})`,
+                        })
+                      }
+                      className="group relative w-24 h-20 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100"
+                    >
+                      <img
+                        src={record.clock_in_photo}
+                        alt="Foto Bukti Absensi"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                      <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[10px] py-0.5 text-center flex items-center justify-center gap-1">
+                        <Camera size={10} /> Foto
+                      </span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Alasan terlambat / pulang cepat */}
                 {(record.late_reason || record.early_leave_reason) && (
-                  <div className="p-2.5 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg mb-3">
+                  <div className="p-2.5 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg mb-3 space-y-1">
                     {record.late_reason && (
                       <p className="text-xs text-yellow-700 dark:text-yellow-300">
                         <span className="font-semibold">Alasan Terlambat:</span> {record.late_reason}
@@ -339,13 +410,15 @@ export default function AdminVerification() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleApprove(record)}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-lg transition-colors"
+                      disabled={isSubmitting}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
                     >
-                      <CheckCircle size={15} /> Setujui (ACC)
+                      <CheckCircle size={15} /> {isSubmitting ? 'Memproses...' : 'Setujui (ACC)'}
                     </button>
                     <button
                       onClick={() => setRejectingId(record.id)}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-medium rounded-lg transition-colors"
+                      disabled={isSubmitting}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
                     >
                       <XCircle size={15} /> Tolak
                     </button>
@@ -357,6 +430,7 @@ export default function AdminVerification() {
                   <RejectionPanel
                     record={record}
                     rejectionCount={rejectionCount}
+                    submitting={isSubmitting}
                     onConfirm={(notes) => handleRejectConfirm(record, notes)}
                     onCancel={() => setRejectingId(null)}
                   />
@@ -364,6 +438,35 @@ export default function AdminVerification() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* Modal Zoom Foto */}
+      {zoomPhoto && (
+        <div
+          onClick={() => setZoomPhoto(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-800 p-4 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{zoomPhoto.title}</p>
+              <button
+                type="button"
+                onClick={() => setZoomPhoto(null)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <img
+              src={zoomPhoto.url}
+              alt={zoomPhoto.title}
+              className="w-full max-h-[70vh] object-contain rounded-xl bg-black"
+            />
+          </div>
         </div>
       )}
     </div>

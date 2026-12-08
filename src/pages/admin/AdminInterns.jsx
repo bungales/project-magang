@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, User, Pencil, Trash2, X, Save, SlidersHorizontal, Upload, QrCode } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -6,7 +6,7 @@ import { useToast } from '../../components/ui/Toast'
 import { UNITS, AREAS } from '../../lib/constants'
 
 // ── Modal Edit ───────────────────────────────────────────────
-function EditModal({ intern, onClose, onSave }) {
+function EditModal({ intern, onClose, onSave, saving }) {
   const [form, setForm] = useState({
     name: intern.name || '',
     unit: intern.unit || '',
@@ -56,6 +56,7 @@ function EditModal({ intern, onClose, onSave }) {
           </div>
           <button
             onClick={onClose}
+            disabled={saving}
             style={{
               padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
               cursor: 'pointer', backgroundColor: 'transparent', color: 'var(--muted)',
@@ -108,18 +109,22 @@ function EditModal({ intern, onClose, onSave }) {
           <div style={{ display: 'flex', gap: '0.75rem', paddingTop: '0.25rem' }}>
             <button
               type="submit"
+              disabled={saving}
               style={{
                 flex: 1, padding: '0.625rem', backgroundColor: 'var(--teagreen)',
                 color: 'var(--text)', fontWeight: 600, fontSize: '0.875rem',
                 borderRadius: '0.75rem', border: '1.5px solid var(--teahover)',
-                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                cursor: saving ? 'not-allowed' : 'pointer',
+                opacity: saving ? 0.6 : 1,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
               }}
             >
-              <Save size={15} /> Simpan
+              <Save size={15} /> {saving ? 'Menyimpan...' : 'Simpan'}
             </button>
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               style={{
                 flex: 1, padding: '0.625rem',
                 backgroundColor: 'var(--white)', color: 'var(--text)',
@@ -145,19 +150,39 @@ export default function AdminInterns() {
   const toast = useToast()
   const navigate = useNavigate()
 
+  const [interns, setInterns] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
   const [showFilter, setShowFilter] = useState(false)
   const [unitFilter, setUnitFilter] = useState('')
   const [page, setPage] = useState(1)
   const [editTarget, setEditTarget] = useState(null)
 
-  const interns = getAllInterns()
+  const fetchInterns = async () => {
+    try {
+      setLoading(true)
+      const data = await getAllInterns()
+      setInterns(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error('Gagal mengambil data peserta:', error)
+      toast.error('Gagal memuat data peserta magang.')
+      setInterns([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchInterns()
+  }, [])
 
   const filtered = interns.filter((i) => {
     const q = search.toLowerCase()
-    const matchSearch = !search ||
-      i.name.toLowerCase().includes(q) ||
-      i.intern_id.toLowerCase().includes(q) ||
+    const matchSearch =
+      !search ||
+      i.name?.toLowerCase().includes(q) ||
+      i.intern_id?.toLowerCase().includes(q) ||
       (i.institution_name || i.institution || '').toLowerCase().includes(q)
     const matchUnit = !unitFilter || i.unit === unitFilter
     return matchSearch && matchUnit
@@ -167,16 +192,31 @@ export default function AdminInterns() {
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
   const units = [...new Set(interns.map((i) => i.unit).filter(Boolean))]
 
-  const handleDelete = (intern) => {
+  const handleDelete = async (intern) => {
     if (!window.confirm(`Hapus akun "${intern.name}"? Aksi tidak dapat dibatalkan.`)) return
-    deleteIntern(intern.id)
-    toast.success(`Akun ${intern.name} berhasil dihapus.`)
+    try {
+      await deleteIntern(intern.id)
+      toast.success(`Akun ${intern.name} berhasil dihapus.`)
+      await fetchInterns()
+    } catch (error) {
+      console.error('Gagal menghapus peserta:', error)
+      toast.error(error.message || 'Gagal menghapus data peserta.')
+    }
   }
 
-  const handleSave = (userId, updatedData) => {
-    updateIntern(userId, updatedData)
-    setEditTarget(null)
-    toast.success('Data magang berhasil diperbarui.')
+  const handleSave = async (userId, updatedData) => {
+    try {
+      setSaving(true)
+      await updateIntern(userId, updatedData)
+      setEditTarget(null)
+      toast.success('Data magang berhasil diperbarui.')
+      await fetchInterns()
+    } catch (error) {
+      console.error('Gagal memperbarui peserta:', error)
+      toast.error(error.message || 'Gagal memperbarui data magang.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -301,120 +341,128 @@ export default function AdminInterns() {
                 </tr>
               </thead>
               <tbody>
-                {paged.map((intern, idx) => {
-                  const institutionName = intern.institution_name || intern.institution || '-'
-                  const rowNum = (page - 1) * PER_PAGE + idx + 1
-                  return (
-                    <tr
-                      key={intern.id}
-                      style={{ borderBottom: '1px solid var(--beige)' }}
-                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--cornsilk)'}
-                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                    >
-                      {/* No */}
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', fontSize: '0.8rem' }}>{rowNum}</td>
+                {loading ? (
+                  <tr>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: '2.5rem 1rem', fontSize: '0.875rem', color: 'var(--muted)' }}>
+                      Memuat data peserta magang...
+                    </td>
+                  </tr>
+                ) : (
+                  paged.map((intern, idx) => {
+                    const institutionName = intern.institution_name || intern.institution || '-'
+                    const rowNum = (page - 1) * PER_PAGE + idx + 1
+                    return (
+                      <tr
+                        key={intern.id}
+                        style={{ borderBottom: '1px solid var(--beige)' }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--cornsilk)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                      >
+                        {/* No */}
+                        <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', fontSize: '0.8rem' }}>{rowNum}</td>
 
-                      {/* Nama */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <p style={{ fontWeight: 600, color: 'var(--text)' }}>{intern.name}</p>
-                        <p style={{ fontSize: '0.72rem', color: 'var(--muted)', fontFamily: 'monospace' }}>{intern.intern_id}</p>
-                      </td>
+                        {/* Nama */}
+                        <td style={{ padding: '0.75rem 1rem' }}>
+                          <p style={{ fontWeight: 600, color: 'var(--text)' }}>{intern.name}</p>
+                          <p style={{ fontSize: '0.72rem', color: 'var(--muted)', fontFamily: 'monospace' }}>{intern.intern_id}</p>
+                        </td>
 
-                      {/* Asal Sekolah */}
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text)', maxWidth: 200 }}>
-                        <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                          {institutionName}
-                        </span>
-                      </td>
+                        {/* Asal Sekolah */}
+                        <td style={{ padding: '0.75rem 1rem', color: 'var(--text)', maxWidth: 200 }}>
+                          <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                            {institutionName}
+                          </span>
+                        </td>
 
-                      {/* Unit */}
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', whiteSpace: 'nowrap' }}>{intern.unit || '-'}</td>
+                        {/* Unit */}
+                        <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', whiteSpace: 'nowrap' }}>{intern.unit || '-'}</td>
 
-                      {/* Periode */}
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
-                        {intern.period_start && intern.period_end
-                          ? `${intern.period_start} – ${intern.period_end}`
-                          : '-'}
-                      </td>
+                        {/* Periode */}
+                        <td style={{ padding: '0.75rem 1rem', color: 'var(--muted)', fontFamily: 'monospace', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                          {intern.period_start && intern.period_end
+                            ? `${intern.period_start} – ${intern.period_end}`
+                            : '-'}
+                        </td>
 
-                      {/* Foto Wajah */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        {intern.avatar ? (
-                          <img
-                            src={intern.avatar}
-                            alt={intern.name}
-                            style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--beige)' }}
-                          />
-                        ) : (
-                          <div
+                        {/* Foto Wajah */}
+                        <td style={{ padding: '0.75rem 1rem' }}>
+                          {intern.avatar ? (
+                            <img
+                              src={intern.avatar}
+                              alt={intern.name}
+                              style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--beige)' }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: 40, height: 40, borderRadius: '50%',
+                                backgroundColor: 'var(--beige)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                border: '1.5px solid var(--teagreen)',
+                              }}
+                            >
+                              <User size={18} style={{ color: 'var(--muted)' }} />
+                            </div>
+                          )}
+                        </td>
+
+                        {/* QR Code */}
+                        <td style={{ padding: '0.75rem 1rem' }}>
+                          <button
+                            onClick={() => navigate('/admin/qr-register')}
                             style={{
-                              width: 40, height: 40, borderRadius: '50%',
-                              backgroundColor: 'var(--beige)',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              border: '1.5px solid var(--teagreen)',
+                              display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                              padding: '0.25rem 0.65rem', borderRadius: '999px',
+                              fontSize: '0.75rem', fontWeight: 600,
+                              cursor: 'pointer', border: 'none',
+                              backgroundColor: intern.qr_code ? '#dcfce7' : 'var(--beige)',
+                              color: intern.qr_code ? '#166534' : 'var(--muted)',
                             }}
+                            title={intern.qr_code ? 'QR terdaftar — klik untuk kelola' : 'Belum ada QR — klik untuk daftarkan'}
                           >
-                            <User size={18} style={{ color: 'var(--muted)' }} />
+                            <QrCode size={11} />
+                            {intern.qr_code ? 'Terdaftar' : 'Belum'}
+                          </button>
+                        </td>
+
+                        {/* Aksi */}
+                        <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem' }}>
+                            <button
+                              onClick={() => setEditTarget(intern)}
+                              title="Edit"
+                              style={{
+                                padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
+                                backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--muted)',
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--beige)'; e.currentTarget.style.color = 'var(--text)' }}
+                              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(intern)}
+                              title="Hapus"
+                              style={{
+                                padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
+                                backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--muted)',
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#fee2e2'; e.currentTarget.style.color = '#dc2626' }}
+                              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
                           </div>
-                        )}
-                      </td>
-
-                      {/* QR Code */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <button
-                          onClick={() => navigate('/admin/qr-register')}
-                          style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
-                            padding: '0.25rem 0.65rem', borderRadius: '999px',
-                            fontSize: '0.75rem', fontWeight: 600,
-                            cursor: 'pointer', border: 'none',
-                            backgroundColor: intern.qr_code ? '#dcfce7' : 'var(--beige)',
-                            color: intern.qr_code ? '#166534' : 'var(--muted)',
-                          }}
-                          title={intern.qr_code ? 'QR terdaftar — klik untuk kelola' : 'Belum ada QR — klik untuk daftarkan'}
-                        >
-                          <QrCode size={11} />
-                          {intern.qr_code ? 'Terdaftar' : 'Belum'}
-                        </button>
-                      </td>
-
-                      {/* Aksi */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem' }}>
-                          <button
-                            onClick={() => setEditTarget(intern)}
-                            title="Edit"
-                            style={{
-                              padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
-                              backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--muted)',
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--beige)'; e.currentTarget.style.color = 'var(--text)' }}
-                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(intern)}
-                            title="Hapus"
-                            style={{
-                              padding: '0.375rem', borderRadius: '0.5rem', border: 'none',
-                              backgroundColor: 'transparent', cursor: 'pointer', color: 'var(--muted)',
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#fee2e2'; e.currentTarget.style.color = '#dc2626' }}
-                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = 'var(--muted)' }}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
               </tbody>
             </table>
           </div>
 
-          {paged.length === 0 && (
+          {!loading && paged.length === 0 && (
             <div style={{ textAlign: 'center', padding: '3rem 1rem' }}>
               <User size={40} style={{ margin: '0 auto 0.5rem', color: 'var(--beige)' }} />
               <p style={{ fontSize: '0.875rem', color: 'var(--muted)' }}>Tidak ada data yang sesuai.</p>
@@ -452,6 +500,7 @@ export default function AdminInterns() {
           intern={editTarget}
           onClose={() => setEditTarget(null)}
           onSave={handleSave}
+          saving={saving}
         />
       )}
     </>

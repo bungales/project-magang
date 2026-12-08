@@ -1,404 +1,811 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../store/useAuthStore'
 
 const AuthContext = createContext(null)
 
-// ── Kunci localStorage ────────────────────────────────────────
-const INSTITUTIONS_KEY = 'ipas-institutions'
+// Penyimpanan lokal untuk daftar institusi & status blacklist
+// agar tidak memicu error 404 karena tabel 'institusi' tidak ada di DB
+const INSTITUTIONS_STORAGE_KEY = 'gags_institutions_registry'
 
-// Mock users — hanya untuk keperluan development/testing internal
-const MOCK_USERS = [
-  {
-    id: 'admin-001',
-    email: 'admin@internpass.id',
-    password: 'admin123',
-    profile: {
-      id: 'admin-001',
-      name: 'Supervisor GAGS',
-      role: 'admin',
-      unit: 'GAGS',
-      area: 'Gedung Administrasi',
-      intern_id: 'ADM-001',
-      institution: 'Sultan Syarif Kasim II Airport',
-      institution_name: 'Sultan Syarif Kasim II Airport',
-      period_start: '2026-01-01',
-      period_end: '2026-12-31',
-      pic: null,
-      qr_code: null,
-      avatar: null,
-    },
-  },
-  {
-    id: 'intern-001',
-    email: 'budi@intern.id',
-    password: 'intern123',
-    profile: {
-      id: 'intern-001',
-      name: 'Budi Santoso',
-      role: 'intern',
-      unit: 'IT & Teknologi',
-      area: 'Terminal 2',
-      intern_id: 'MGG-2026-001',
-      institution: 'Universitas Riau',
-      institution_name: 'Universitas Riau',
-      period_start: '2026-07-01',
-      period_end: '2026-09-30',
-      pic: 'Pak Rudi',
-      qr_code: 'MGG-2026-001-QR',
-      avatar: null,
-    },
-  },
-  {
-    id: 'pic-001',
-    email: 'pic@internpass.id',
-    password: 'pic123',
-    profile: {
-      id: 'pic-001',
-      name: 'Rudi Hartono',
-      role: 'pic',
-      unit: 'IT & Teknologi',
-      area: 'Terminal 2',
-      intern_id: 'PIC-001',
-      institution: 'Sultan Syarif Kasim II Airport',
-      institution_name: 'Sultan Syarif Kasim II Airport',
-      period_start: '2026-01-01',
-      period_end: '2026-12-31',
-      pic: null,
-      qr_code: null,
-      avatar: null,
-    },
-  },
-]
+const readStoredInstitutions = () => {
+  try {
+    const raw = localStorage.getItem(INSTITUTIONS_STORAGE_KEY)
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+const writeStoredInstitutions = (list) => {
+  try {
+    localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(list))
+  } catch (err) {
+    console.error('Gagal menyimpan data institusi lokal:', err)
+  }
+}
+
+// Helper generate token QR unik otomatis
+const generateQrToken = (seed = 0) => {
+  const timePart = Date.now().toString(36).slice(-4).toUpperCase()
+  const randPart = Math.random().toString(36).substring(2, 6).toUpperCase()
+  const indexPart = String(seed + 1).padStart(2, '0')
+  return `PST-${timePart}${indexPart}-${randPart}`
+}
 
 export function AuthProvider({ children }) {
-  const { user, profile, setUser, setProfile, logout: storeLogout, initDarkMode } = useAuthStore()
-  const [loading, setLoading] = useState(false)
+  const {
+    user,
+    profile,
+    setUser,
+    setProfile,
+    logout: storeLogout,
+    initDarkMode,
+  } = useAuthStore()
 
-  const [registeredUsers, setRegisteredUsers] = useState(() => {
-    const saved = localStorage.getItem('ipas-registered-users')
-    return saved ? JSON.parse(saved) : []
+  const [loading, setLoading] = useState(true)
+  const [institutions, setInstitutions] = useState(() =>
+    readStoredInstitutions()
+  )
+
+  // =========================================================
+  // MAPPING DATA DATABASE KE FORMAT PROFILE FRONTEND
+  // =========================================================
+
+  const mapInternProfile = (row) => ({
+    id: row.id,
+    name: row.nama || '',
+    role: 'intern',
+
+    // Unit diambil dari relasi tabel unit
+    unit: row.unit?.nama_unit || '',
+
+    // Kolom area dan pic belum tersedia di database
+    area: '',
+    pic: '',
+
+    // Menggunakan ID peserta sebagai identitas
+    intern_id: `PST-${String(row.id).padStart(3, '0')}`,
+
+    institution: row.institusi || '',
+    institution_name: row.institusi || '',
+
+    period_start: row.tgl_mulai || '',
+    period_end: row.tgl_selesai || '',
+
+    qr_code: row.qr_token || null,
+    avatar: row.foto_wajah || null,
+
+    nomor_surat: row.nomor_surat || '',
+    jurusan: row.jurusan || '',
+    tempat_lahir: row.tempat_lahir || '',
+    tanggal_lahir: row.tanggal_lahir || '',
+    no_telp: row.no_telp || '',
+    no_sertifikat: row.no_sertifikat || '',
+    tgl_sertifikat: row.tgl_sertifikat || '',
+    keterangan: row.keterangan || '',
+    catatan: row.catatan || '',
+    aktif: row.aktif,
   })
 
-  // ── State master institusi / blacklist ───────────────────
-  const [institutions, setInstitutions] = useState(() => {
-    const saved = localStorage.getItem(INSTITUTIONS_KEY)
-    return saved ? JSON.parse(saved) : []
-  })
+  // =========================================================
+  // MAPPING ADMIN
+  // =========================================================
 
-  const saveInstitutions = (data) => {
-    setInstitutions(data)
-    localStorage.setItem(INSTITUTIONS_KEY, JSON.stringify(data))
-  }
+  const loadAdminProfile = async (authUser) => {
+    if (!authUser) return null
 
-  useEffect(() => {
-    initDarkMode()
-  }, [])
+    const { data, error } = await supabase
+      .from('admin')
+      .select('*')
+      .eq('auth_user_id', authUser.id)
+      .maybeSingle()
 
-  // ── Auth ─────────────────────────────────────────────────
-  const login = async (email, password) => {
-    setLoading(true)
-    await new Promise((r) => setTimeout(r, 800))
+    if (error) throw error
 
-    const allUsers = [...MOCK_USERS, ...registeredUsers]
-    const found = allUsers.find((u) => u.email === email && u.password === password)
-
-    setLoading(false)
-    if (found) {
-      setUser(found)
-      setProfile(found.profile)
-      return { success: true, profile: found.profile }
-    }
-    return { success: false, error: 'Email atau password salah.' }
-  }
-
-  const register = async (data) => {
-    setLoading(true)
-    await new Promise((r) => setTimeout(r, 800))
-
-    const allUsers = [...MOCK_USERS, ...registeredUsers]
-    const exists = allUsers.find((u) => u.email === data.email)
-    if (exists) {
-      setLoading(false)
-      return { success: false, error: 'Email sudah terdaftar.' }
+    if (!data) {
+      throw new Error(
+        'Akun berhasil login, tetapi belum terdaftar sebagai admin.'
+      )
     }
 
-    const newId = `intern-${Date.now()}`
-    const internId = `MGG-2026-${String(allUsers.length + 1).padStart(3, '0')}`
-
-    const newUser = {
-      id: newId,
-      email: data.email,
-      password: data.password,
-      profile: {
-        id: newId,
-        name: data.name,
-        role: 'intern',
-        unit: data.unit,
-        area: data.area,
-        intern_id: internId,
-        institution: data.institution || data.institution_name || '',
-        institution_name: data.institution_name || data.institution || '',
-        period_start: data.period_start,
-        period_end: data.period_end,
-        pic: data.pic,
-        qr_code: null,
-        avatar: null,
-      },
+    return {
+      id: data.id,
+      name: data.nama || authUser.email || 'Admin',
+      email: authUser.email,
+      username: data.username,
+      role: 'admin',
+      unit: '',
+      area: '',
+      intern_id: `ADM-${data.id}`,
+      institution: '',
+      institution_name: '',
+      period_start: '',
+      period_end: '',
+      pic: null,
+      qr_code: null,
+      avatar: null,
     }
-
-    const updated = [...registeredUsers, newUser]
-    setRegisteredUsers(updated)
-    localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
-    setLoading(false)
-    return { success: true }
   }
 
-  const logout = () => {
-    storeLogout()
-  }
+  // =========================================================
+  // MANAJEMEN INSTITUSI (SINKRONISASI KOLOM PESERTA & LOCALSTORAGE)
+  // =========================================================
 
-  // ── Intern helpers ────────────────────────────────────────
-  const getAllInterns = () => {
-    const allUsers = [...MOCK_USERS, ...registeredUsers]
-    return allUsers
-      .filter((u) => u.profile.role === 'intern')
-      .map((u) => u.profile)
-  }
+  const refreshInstitutions = async () => {
+    const stored = readStoredInstitutions()
+    const mapByKey = new Map()
 
-  const updateQrCode = (userId, qrCode) => {
-    const allUsers = [...MOCK_USERS, ...registeredUsers]
-    const found = allUsers.find((u) => u.id === userId)
-    if (found) {
-      found.profile.qr_code = qrCode
-      if (user?.id === userId) setProfile({ ...profile, qr_code: qrCode })
-    }
-    const updated = registeredUsers.map((u) =>
-      u.id === userId ? { ...u, profile: { ...u.profile, qr_code: qrCode } } : u
-    )
-    setRegisteredUsers(updated)
-    localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
-  }
-
-  const findByQrCode = (qrCode) => {
-    const allUsers = [...MOCK_USERS, ...registeredUsers]
-    return allUsers.find((u) => u.profile.qr_code === qrCode)
-  }
-
-  // ── Import batch dari Excel (dipanggil admin GAGS) ──────
-  // Peserta tidak login — email tidak diperlukan.
-  const importInterns = (rows) => {
-    const allUsers = [...MOCK_USERS, ...registeredUsers]
-    const results = { added: 0, skipped: 0, errors: [] }
-
-    const toAdd = []
-    const newInstitutionNames = new Set()
-
-    rows.forEach((row, idx) => {
-      const lineNo = idx + 1
-      if (!row.name) {
-        results.errors.push(`Baris ${lineNo}: nama wajib diisi.`)
-        results.skipped++
-        return
+    stored.forEach((item) => {
+      if (item?.name) {
+        mapByKey.set(item.name.trim().toLowerCase(), item)
       }
-      const newId = `intern-${Date.now()}-${idx}`
-      const internId = `MGG-2026-${String(allUsers.length + toAdd.length + 1).padStart(3, '0')}`
-      const institutionName = row.institution || row.institution_name || ''
-      if (institutionName) newInstitutionNames.add(institutionName)
-
-      toAdd.push({
-        id: newId,
-        email: row.email || `${newId}@intern.local`,
-        password: 'intern123',
-        profile: {
-          id: newId,
-          name: row.name,
-          role: 'intern',
-          unit: row.unit || '',
-          area: row.area || '',
-          intern_id: internId,
-          institution: institutionName,
-          institution_name: institutionName,
-          period_start: row.period_start || '',
-          period_end: row.period_end || '',
-          pic: row.pic || '',
-          qr_code: null,
-          avatar: null,
-        },
-      })
-      results.added++
     })
 
-    if (toAdd.length > 0) {
-      const updated = [...registeredUsers, ...toAdd]
-      setRegisteredUsers(updated)
-      localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
-    }
+    // Ambil nama institusi unik dari kolom 'institusi' di tabel 'peserta'
+    const { data, error } = await supabase
+      .from('peserta')
+      .select('institusi')
+      .not('institusi', 'is', null)
 
-    // Daftarkan nama institusi baru ke tabel master
-    if (newInstitutionNames.size > 0) {
-      const current = [...institutions]
-      let changed = false
-      newInstitutionNames.forEach((name) => {
-        if (!current.find((i) => i.name === name)) {
-          current.push({
-            id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            name,
+    if (!error && Array.isArray(data)) {
+      data.forEach((row) => {
+        const rawName = row.institusi?.trim()
+        if (!rawName) return
+
+        const key = rawName.toLowerCase()
+        if (!mapByKey.has(key)) {
+          mapByKey.set(key, {
+            id: key,
+            nama: rawName,
+            name: rawName,
             status: 'aktif',
             rejection_count: 0,
             blacklisted_at: null,
             blacklist_reason: null,
-            created_at: new Date().toISOString(),
           })
-          changed = true
         }
       })
-      if (changed) saveInstitutions(current)
     }
 
-    return { ...results, importedUsers: toAdd }
+    const merged = Array.from(mapByKey.values()).sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '')
+    )
+
+    writeStoredInstitutions(merged)
+    setInstitutions(merged)
+    return merged
   }
 
-  const deleteIntern = (userId) => {
-    const updated = registeredUsers.filter((u) => u.id !== userId)
-    setRegisteredUsers(updated)
-    localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
+  const getInstitutions = async () => {
+    return await refreshInstitutions()
   }
 
-  const updateIntern = (userId, updatedProfile) => {
-    const isMock = MOCK_USERS.find((u) => u.id === userId)
-    if (isMock) {
-      Object.assign(isMock.profile, updatedProfile)
-      if (user?.id === userId) setProfile({ ...profile, ...updatedProfile })
-      return
+  const findOrCreateInstitution = async (
+    name,
+    createIfMissing = true
+  ) => {
+    const trimmed = name?.trim()
+    if (!trimmed) return null
+
+    const currentList = readStoredInstitutions()
+    const key = trimmed.toLowerCase()
+    const found = currentList.find(
+      (item) => item.name?.trim().toLowerCase() === key
+    )
+
+    if (found) {
+      return { ...found, nama: found.name }
     }
-    const updated = registeredUsers.map((u) =>
-      u.id === userId ? { ...u, profile: { ...u.profile, ...updatedProfile } } : u
-    )
-    setRegisteredUsers(updated)
-    localStorage.setItem('ipas-registered-users', JSON.stringify(updated))
-    if (user?.id === userId) setProfile({ ...profile, ...updatedProfile })
-  }
 
-  // ── Manajemen Institusi / Blacklist ──────────────────────
-
-  /** Ambil semua institusi dari state master */
-  const getInstitutions = () => institutions
-
-  /**
-   * Cari institusi berdasarkan nama (case-insensitive).
-   * Jika tidak ada dan createIfMissing=true, buat baru dengan status 'aktif'.
-   */
-  const findOrCreateInstitution = (name, createIfMissing = true) => {
-    const trimmed = name.trim()
-    const found = institutions.find(
-      (i) => i.name.toLowerCase() === trimmed.toLowerCase()
-    )
-    if (found) return found
     if (!createIfMissing) return null
 
-    const newInst = {
-      id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    const newItem = {
+      id: key,
+      nama: trimmed,
       name: trimmed,
       status: 'aktif',
       rejection_count: 0,
       blacklisted_at: null,
       blacklist_reason: null,
-      created_at: new Date().toISOString(),
     }
-    saveInstitutions([...institutions, newInst])
-    return newInst
+
+    const updated = [...currentList, newItem].sort((a, b) =>
+      a.name.localeCompare(b.name)
+    )
+
+    writeStoredInstitutions(updated)
+    setInstitutions(updated)
+
+    return newItem
   }
 
-  /** Cek apakah sebuah institusi sedang berstatus blacklist */
   const isBlacklisted = (institutionName) => {
     if (!institutionName) return false
+
     const inst = institutions.find(
-      (i) => i.name.toLowerCase() === institutionName.trim().toLowerCase()
+      (item) =>
+        item.name?.toLowerCase() === institutionName.trim().toLowerCase()
     )
+
     return inst?.status === 'blacklist'
   }
 
-  /**
-   * Picu blacklist pada institusi tertentu.
-   * Dipanggil otomatis dari AttendanceContext saat penolakan ke-4+.
-   * @returns {{ triggered: boolean, institution: object|null }}
-   */
-  const triggerBlacklist = (institutionName, reason = 'Akumulasi penolakan absensi > 3 kali') => {
-    if (!institutionName) return { triggered: false, institution: null }
+  const triggerBlacklist = async (
+    institutionName,
+    reason = 'Akumulasi penolakan absensi > 3 kali'
+  ) => {
+    if (!institutionName?.trim()) {
+      return { triggered: false, institution: null }
+    }
 
-    const current = [...institutions]
-    const idx = current.findIndex(
-      (i) => i.name.toLowerCase() === institutionName.trim().toLowerCase()
+    const name = institutionName.trim()
+    const key = name.toLowerCase()
+    const now = new Date().toISOString()
+    const currentList = readStoredInstitutions()
+    const idx = currentList.findIndex(
+      (item) => item.name?.trim().toLowerCase() === key
     )
 
+    // Institusi belum terdaftar
     if (idx === -1) {
-      // Belum ada di master — buat baru langsung blacklist
-      const newInst = {
-        id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        name: institutionName.trim(),
+      const created = {
+        id: key,
+        nama: name,
+        name,
         status: 'blacklist',
         rejection_count: 1,
-        blacklisted_at: new Date().toISOString(),
+        blacklisted_at: now,
         blacklist_reason: reason,
-        created_at: new Date().toISOString(),
       }
-      saveInstitutions([...current, newInst])
-      return { triggered: true, institution: newInst }
+
+      const updated = [...currentList, created].sort((a, b) =>
+        a.name.localeCompare(b.name)
+      )
+
+      writeStoredInstitutions(updated)
+      setInstitutions(updated)
+
+      return {
+        triggered: true,
+        institution: created,
+      }
     }
 
-    if (current[idx].status === 'blacklist') {
-      // Sudah blacklist — update counter saja
-      current[idx] = {
-        ...current[idx],
-        rejection_count: (current[idx].rejection_count || 0) + 1,
-      }
-      saveInstitutions(current)
-      return { triggered: false, institution: current[idx] }
-    }
+    const existing = currentList[idx]
+    const alreadyBlacklisted = existing.status === 'blacklist'
 
-    // Belum blacklist — blacklist sekarang
-    current[idx] = {
-      ...current[idx],
+    const updatedItem = {
+      ...existing,
+      nama: existing.name,
       status: 'blacklist',
-      rejection_count: (current[idx].rejection_count || 0) + 1,
-      blacklisted_at: new Date().toISOString(),
+      rejection_count: (existing.rejection_count || 0) + 1,
+      blacklisted_at: existing.blacklisted_at || now,
       blacklist_reason: reason,
     }
-    saveInstitutions(current)
-    return { triggered: true, institution: current[idx] }
+
+    const updatedList = [...currentList]
+    updatedList[idx] = updatedItem
+
+    writeStoredInstitutions(updatedList)
+    setInstitutions(updatedList)
+
+    return {
+      triggered: !alreadyBlacklisted,
+      institution: updatedItem,
+    }
   }
 
-  /**
-   * Cabut blacklist secara manual oleh admin.
-   * @returns {{ success: boolean }}
-   */
-  const revokeBlacklist = (institutionName) => {
-    const current = [...institutions]
-    const idx = current.findIndex(
-      (i) => i.name.toLowerCase() === institutionName.trim().toLowerCase()
+  const revokeBlacklist = async (institutionName) => {
+    if (!institutionName?.trim()) {
+      return { success: false }
+    }
+
+    const key = institutionName.trim().toLowerCase()
+    const currentList = readStoredInstitutions()
+    const idx = currentList.findIndex(
+      (item) => item.name?.trim().toLowerCase() === key
     )
+
     if (idx === -1) return { success: false }
 
-    current[idx] = {
-      ...current[idx],
+    const updatedList = [...currentList]
+    updatedList[idx] = {
+      ...updatedList[idx],
       status: 'aktif',
       blacklisted_at: null,
       blacklist_reason: null,
     }
-    saveInstitutions(current)
+
+    writeStoredInstitutions(updatedList)
+    setInstitutions(updatedList)
+
     return { success: true }
   }
 
+  // =========================================================
+  // AUTHENTICATION ADMIN
+  // =========================================================
+
+  const login = async (email, password) => {
+    setLoading(true)
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+
+      if (error) throw error
+
+      const adminProfile = await loadAdminProfile(data.user)
+
+      setUser(data.user)
+      setProfile(adminProfile)
+
+      // Muat daftar institusi secara aman tanpa menggagalkan login
+      await refreshInstitutions().catch((err) =>
+        console.warn('Gagal menyinkronkan daftar institusi:', err)
+      )
+
+      return {
+        success: true,
+        profile: adminProfile,
+      }
+    } catch (error) {
+      await supabase.auth.signOut()
+
+      setUser(null)
+      setProfile(null)
+
+      return {
+        success: false,
+        error: error.message || 'Email atau password salah.',
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Peserta tidak memiliki akun login.
+  // Fungsi ini dipertahankan agar pemanggil lama tidak error.
+  const register = async () => {
+    return {
+      success: false,
+      error: 'Pendaftaran akun peserta tidak tersedia. Silakan hubungi admin.',
+    }
+  }
+
+  const logout = async () => {
+    setLoading(true)
+
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
+    } finally {
+      storeLogout()
+      setLoading(false)
+    }
+  }
+
+  // =========================================================
+  // SESSION SUPABASE
+  // =========================================================
+
+  useEffect(() => {
+    let mounted = true
+
+    initDarkMode()
+
+    const initializeAuth = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+
+        if (error) throw error
+
+        const authUser = data.session?.user
+
+        if (authUser) {
+          const adminProfile = await loadAdminProfile(authUser)
+
+          if (!mounted) return
+
+          setUser(authUser)
+          setProfile(adminProfile)
+
+          await refreshInstitutions().catch((err) =>
+            console.warn('Gagal menyinkronkan daftar institusi:', err)
+          )
+        } else {
+          storeLogout()
+        }
+      } catch (error) {
+        console.error('Gagal memulihkan sesi:', error)
+        await supabase.auth.signOut()
+
+        if (mounted) {
+          storeLogout()
+        }
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+
+    initializeAuth()
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        storeLogout()
+      }
+    })
+
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  // =========================================================
+  // DATA PESERTA
+  // =========================================================
+
+  const getAllInterns = async () => {
+    const { data, error } = await supabase
+      .from('peserta')
+      .select(`
+        *,
+        unit (
+          nama_unit
+        )
+      `)
+      .eq('aktif', true)
+      .order('nama', { ascending: true })
+
+    if (error) throw error
+
+    return (data || []).map(mapInternProfile)
+  }
+
+  // =========================================================
+  // QR CODE
+  // =========================================================
+
+  const updateQrCode = async (userId, qrCode) => {
+    const id = Number(userId)
+
+    if (!Number.isInteger(id)) {
+      throw new Error('ID peserta tidak valid.')
+    }
+
+    const tokenToSave = qrCode?.trim() || generateQrToken(id)
+
+    const { error } = await supabase
+      .from('peserta')
+      .update({ qr_token: tokenToSave })
+      .eq('id', id)
+
+    if (error) throw error
+
+    if (profile?.id === id) {
+      setProfile({ ...profile, qr_code: tokenToSave })
+    }
+
+    return { success: true, qr_code: tokenToSave }
+  }
+
+  // Generate QR otomatis untuk semua peserta aktif yang belum punya qr_token
+  const autoGenerateMissingQrCodes = async () => {
+    const { data: missingList, error } = await supabase
+      .from('peserta')
+      .select('id')
+      .eq('aktif', true)
+      .is('qr_token', null)
+
+    if (error) throw error
+    if (!missingList || missingList.length === 0) {
+      return { generated: 0 }
+    }
+
+    let generated = 0
+    for (let i = 0; i < missingList.length; i++) {
+      const intern = missingList[i]
+      const newToken = `PST-${String(intern.id).padStart(3, '0')}-${Math.random()
+        .toString(36)
+        .substring(2, 5)
+        .toUpperCase()}`
+
+      const { error: updErr } = await supabase
+        .from('peserta')
+        .update({ qr_token: newToken })
+        .eq('id', intern.id)
+
+      if (!updErr) generated++
+    }
+
+    return { generated }
+  }
+
+  const findByQrCode = async (qrCode) => {
+    const { data, error } = await supabase
+      .from('peserta')
+      .select(`
+        *,
+        unit (
+          nama_unit
+        )
+      `)
+      .eq('qr_token', qrCode)
+      .eq('aktif', true)
+      .maybeSingle()
+
+    if (error) {
+      console.error('ERROR FIND BY QR CODE:', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      })
+
+      throw error
+    }
+
+    if (!data) return null
+
+    return {
+      id: data.id,
+      profile: mapInternProfile(data),
+    }
+  }
+
+  // =========================================================
+  // IMPORT PESERTA DARI EXCEL (OTOMATIS GENERATE QR TOKEN)
+  // =========================================================
+
+  const importInterns = async (rows) => {
+    const results = {
+      added: 0,
+      skipped: 0,
+      errors: [],
+      importedUsers: [],
+    }
+
+    for (let idx = 0; idx < rows.length; idx++) {
+      const row = rows[idx]
+      const lineNo = idx + 1
+
+      try {
+        if (!row.name?.trim()) {
+          results.errors.push(`Baris ${lineNo}: nama wajib diisi.`)
+          results.skipped++
+          continue
+        }
+
+        // Cari ID unit berdasarkan nama unit
+        let unitId = null
+
+        if (row.unit?.trim()) {
+          const { data: unit, error: unitError } = await supabase
+            .from('unit')
+            .select('id')
+            .ilike('nama_unit', row.unit.trim())
+            .maybeSingle()
+
+          if (unitError) throw unitError
+
+          if (!unit) {
+            results.errors.push(
+              `Baris ${lineNo}: unit "${row.unit}" tidak ditemukan.`
+            )
+            results.skipped++
+            continue
+          }
+
+          unitId = unit.id
+        }
+
+        const institutionName =
+          row.institution || row.institution_name || ''
+
+        if (institutionName.trim()) {
+          await findOrCreateInstitution(institutionName)
+        }
+
+        // Otomatis membuatkan qr_token unik jika tidak disertakan di Excel
+        const autoQrToken = row.qr_code?.trim() || generateQrToken(idx)
+
+        const payload = {
+          nama: row.name.trim(),
+          institusi: institutionName.trim() || null,
+          nomor_surat: row.nomor_surat || null,
+          jurusan: row.jurusan || null,
+          tempat_lahir: row.tempat_lahir || null,
+          tanggal_lahir: row.tanggal_lahir || null,
+          no_telp: row.no_telp || null,
+          tgl_mulai: row.period_start || null,
+          tgl_selesai: row.period_end || null,
+          unit_id: unitId,
+          no_sertifikat: row.no_sertifikat || null,
+          tgl_sertifikat: row.tgl_sertifikat || null,
+          keterangan: row.keterangan || null,
+          catatan: row.catatan || null,
+          foto_wajah: row.avatar || null,
+          qr_token: autoQrToken,
+          aktif: true,
+          created_by: profile?.id || null,
+        }
+
+        const { data, error } = await supabase
+          .from('peserta')
+          .insert(payload)
+          .select(`
+            *,
+            unit (
+              nama_unit
+            )
+          `)
+          .single()
+
+        if (error) throw error
+
+        results.added++
+        results.importedUsers.push({
+          id: data.id,
+          profile: mapInternProfile(data),
+        })
+      } catch (error) {
+        results.errors.push(`Baris ${lineNo}: ${error.message}`)
+        results.skipped++
+      }
+    }
+
+    return results
+  }
+
+  // =========================================================
+  // HAPUS PESERTA
+  // =========================================================
+
+  const deleteIntern = async (userId) => {
+    const id = Number(userId)
+
+    if (!Number.isInteger(id)) {
+      throw new Error('ID peserta tidak valid.')
+    }
+
+    // Soft delete agar riwayat absensi tidak terputus
+    const { error } = await supabase
+      .from('peserta')
+      .update({ aktif: false })
+      .eq('id', id)
+
+    if (error) throw error
+
+    return { success: true }
+  }
+
+  // =========================================================
+  // UPDATE PESERTA
+  // =========================================================
+
+  const updateIntern = async (userId, updatedProfile) => {
+    const id = Number(userId)
+
+    if (!Number.isInteger(id)) {
+      throw new Error('ID peserta tidak valid.')
+    }
+
+    const payload = {}
+
+    const fieldMap = {
+      name: 'nama',
+      institution: 'institusi',
+      period_start: 'tgl_mulai',
+      period_end: 'tgl_selesai',
+      nomor_surat: 'nomor_surat',
+      jurusan: 'jurusan',
+      tempat_lahir: 'tempat_lahir',
+      tanggal_lahir: 'tanggal_lahir',
+      no_telp: 'no_telp',
+      no_sertifikat: 'no_sertifikat',
+      tgl_sertifikat: 'tgl_sertifikat',
+      keterangan: 'keterangan',
+      catatan: 'catatan',
+      avatar: 'foto_wajah',
+      qr_code: 'qr_token',
+      aktif: 'aktif',
+    }
+
+    Object.entries(fieldMap).forEach(([frontendKey, dbKey]) => {
+      if (updatedProfile[frontendKey] !== undefined) {
+        payload[dbKey] = updatedProfile[frontendKey]
+      }
+    })
+
+    if (updatedProfile.unit !== undefined) {
+      if (!updatedProfile.unit) {
+        payload.unit_id = null
+      } else {
+        const { data: unit, error: unitError } = await supabase
+          .from('unit')
+          .select('id')
+          .ilike('nama_unit', updatedProfile.unit.trim())
+          .maybeSingle()
+
+        if (unitError) throw unitError
+
+        if (!unit) {
+          throw new Error('Unit tidak ditemukan.')
+        }
+
+        payload.unit_id = unit.id
+      }
+    }
+
+    if (Object.keys(payload).length === 0) {
+      return { success: true }
+    }
+
+    const { data, error } = await supabase
+      .from('peserta')
+      .update(payload)
+      .eq('id', id)
+      .select(`
+        *,
+        unit (
+          nama_unit
+        )
+      `)
+      .single()
+
+    if (error) throw error
+
+    if (profile?.id === id) {
+      setProfile({
+        ...profile,
+        ...mapInternProfile(data),
+      })
+    }
+
+    return {
+      success: true,
+      profile: mapInternProfile(data),
+    }
+  }
+
+  // =========================================================
+  // CONTEXT PROVIDER
+  // =========================================================
+
   return (
-    <AuthContext.Provider value={{
-      user, profile, loading,
-      login, register, logout,
-      getAllInterns, updateQrCode, findByQrCode,
-      importInterns, deleteIntern, updateIntern,
-      // Institusi
-      getInstitutions, findOrCreateInstitution,
-      isBlacklisted, triggerBlacklist, revokeBlacklist,
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        loading,
+
+        login,
+        register,
+        logout,
+
+        getAllInterns,
+        updateQrCode,
+        autoGenerateMissingQrCodes,
+        findByQrCode,
+
+        importInterns,
+        deleteIntern,
+        updateIntern,
+
+        getInstitutions,
+        refreshInstitutions,
+        findOrCreateInstitution,
+        isBlacklisted,
+        triggerBlacklist,
+        revokeBlacklist,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

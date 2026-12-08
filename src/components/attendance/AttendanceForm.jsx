@@ -252,7 +252,7 @@ function TodayHistory({ attendances }) {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>{rec.user_name}</p>
               <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                {SHIFTS[rec.shift]?.label || rec.shift}
+                {SHIFTS[rec.shift]?.label || rec.shift_label || rec.shift}
               </p>
             </div>
             <div className="text-right shrink-0">
@@ -282,15 +282,20 @@ export default function AttendanceForm({ profile, onDone }) {
   const [todayRecord, setTodayRecord] = useState(() => getTodayRecord(profile.id))
   const [reasonModal, setReasonModal] = useState({ open: false, type: '' })
   const [done, setDone] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    setTodayRecord(getTodayRecord(profile.id))
+  }, [attendances, profile.id])
 
   const shift = SHIFTS[selectedShift]
   const canClockIn = !todayRecord
   const canClockOut = todayRecord && !todayRecord.clock_out
-  // Tombol clock-in/clock-out hanya muncul setelah foto diambil
   const photoReady = !!capturedPhoto
 
   // Langkah clock-in: foto wajib dulu
   const handleClockInClick = () => {
+    if (submitting) return
     if (!capturedPhoto) {
       setShowCamera(true)
       return
@@ -301,7 +306,6 @@ export default function AttendanceForm({ profile, onDone }) {
   const handleCameraCapture = (url) => {
     setCapturedPhoto(url)
     setShowCamera(false)
-    // Langsung lanjut cek keterlambatan
     proceedClockInWithPhoto(url)
   }
 
@@ -322,6 +326,7 @@ export default function AttendanceForm({ profile, onDone }) {
   }
 
   const handleClockOutClick = () => {
+    if (submitting) return
     if (isEarlyLeave(shift)) {
       setReasonModal({ open: true, type: 'early_leave' })
     } else {
@@ -329,40 +334,52 @@ export default function AttendanceForm({ profile, onDone }) {
     }
   }
 
-  const doClockIn = (reasonData, photo) => {
-    const result = clockIn({
-      profile,
-      shift: selectedShift,
-      method: 'qr',
-      reason: reasonData?.reason || null,
-      reason_detail: reasonData?.detail || null,
-      input_by: profile.name,
-      clock_in_photo: photo || capturedPhoto || null,
-    })
-    if (result.success) {
-      setTodayRecord(result.record)
-      toast.success(`Clock In berhasil — ${profile.name}`)
-    } else {
-      toast.error(result.error)
+  const doClockIn = async (reasonData, photo) => {
+    if (submitting) return
+    setSubmitting(true)
+    try {
+      const result = await clockIn({
+        profile,
+        shift: selectedShift,
+        method: 'qr',
+        reason: reasonData?.reason || null,
+        reason_detail: reasonData?.detail || null,
+        input_by: profile.name,
+        clock_in_photo: photo || capturedPhoto || null,
+      })
+      if (result.success) {
+        setTodayRecord(result.record)
+        toast.success(`Clock In berhasil — ${profile.name}`)
+      } else {
+        toast.error(result.error)
+      }
+    } finally {
+      setSubmitting(false)
     }
   }
 
-  const doClockOut = (reasonData) => {
-    const now = getJakartaTime()
-    const coStatus = getAttendanceStatus(shift, 'clock_out', now)
-    const result = clockOut({
-      userId: profile.id,
-      shift: selectedShift,
-      reason: reasonData?.reason || null,
-      reason_detail: reasonData?.detail || null,
-      status: coStatus,
-    })
-    if (result.success) {
-      setTodayRecord(result.record)
-      toast.success(`Clock Out berhasil — ${profile.name}`)
-      setDone(true)
-    } else {
-      toast.error(result.error)
+  const doClockOut = async (reasonData) => {
+    if (submitting) return
+    setSubmitting(true)
+    try {
+      const now = getJakartaTime()
+      const coStatus = getAttendanceStatus(shift, 'clock_out', now)
+      const result = await clockOut({
+        userId: profile.id,
+        shift: selectedShift,
+        reason: reasonData?.reason || null,
+        reason_detail: reasonData?.detail || null,
+        status: coStatus,
+      })
+      if (result.success) {
+        setTodayRecord(result.record)
+        toast.success(`Clock Out berhasil — ${profile.name}`)
+        setDone(true)
+      } else {
+        toast.error(result.error)
+      }
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -443,6 +460,7 @@ export default function AttendanceForm({ profile, onDone }) {
                 <button
                   key={key}
                   onClick={() => setSelectedShift(key)}
+                  disabled={submitting}
                   className="p-3 rounded-xl text-left transition-all"
                   style={{
                     border: selectedShift === key ? '2px solid #CCD5AE' : '2px solid #E9EDC9',
@@ -520,7 +538,8 @@ export default function AttendanceForm({ profile, onDone }) {
             </p>
             <button
               onClick={() => setShowCamera(true)}
-              className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95"
+              disabled={submitting}
+              className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
               style={{ backgroundColor: 'var(--teagreen)', color: 'var(--text)', border: '1.5px solid var(--teahover)' }}
             >
               <Camera size={18} /> Ambil Foto Wajah
@@ -548,7 +567,8 @@ export default function AttendanceForm({ profile, onDone }) {
                 <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Foto berhasil diambil</p>
                 <button
                   onClick={() => setCapturedPhoto(null)}
-                  className="text-xs underline mt-0.5"
+                  disabled={submitting}
+                  className="text-xs underline mt-0.5 disabled:opacity-50"
                   style={{ color: 'var(--muted)' }}
                 >
                   Ambil ulang
@@ -563,19 +583,19 @@ export default function AttendanceForm({ profile, onDone }) {
           <div className="grid grid-cols-2 gap-3">
             <button
               onClick={handleClockInClick}
-              disabled={!canClockIn}
+              disabled={!canClockIn || submitting}
               className="py-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
               style={{ backgroundColor: 'var(--teagreen)', color: 'var(--text)', border: '1.5px solid var(--teahover)' }}
             >
-              <Clock size={18} /> Clock In
+              <Clock size={18} /> {submitting && canClockIn ? 'Menyimpan...' : 'Clock In'}
             </button>
             <button
               onClick={handleClockOutClick}
-              disabled={!canClockOut}
+              disabled={!canClockOut || submitting}
               className="py-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm text-white"
               style={{ backgroundColor: canClockOut ? '#ef4444' : '#fca5a5' }}
             >
-              <Clock size={18} /> Clock Out
+              <Clock size={18} /> {submitting && canClockOut ? 'Menyimpan...' : 'Clock Out'}
             </button>
           </div>
         )}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Save, Clock, Bell, FileText, AlertTriangle } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
 import { SHIFTS } from '../../lib/constants'
@@ -20,14 +20,15 @@ function ToggleRow({ label, desc, value, onChange }) {
         border: '1px solid transparent',
         transition: 'background 0.15s',
       }}
-      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--cornsilk)'}
-      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--cornsilk)')}
+      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
     >
       <div style={{ flex: 1 }}>
         <p style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text)' }}>{label}</p>
         {desc && <p style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 2 }}>{desc}</p>}
       </div>
       <button
+        type="button"
         onClick={() => onChange(!value)}
         style={{
           position: 'relative', width: 40, height: 22, borderRadius: 999,
@@ -54,27 +55,8 @@ function ToggleRow({ label, desc, value, onChange }) {
   )
 }
 
-export default function AdminSettings() {
-  const toast = useToast()
-
-  const [settings, setSettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('ipas-settings')
-      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : { ...DEFAULT_SETTINGS }
-    } catch {
-      return { ...DEFAULT_SETTINGS }
-    }
-  })
-
-  const set = (k, v) => setSettings((s) => ({ ...s, [k]: v }))
-
-  const handleSave = () => {
-    localStorage.setItem('ipas-settings', JSON.stringify(settings))
-    toast.success('Pengaturan berhasil disimpan.')
-  }
-
-  // ── Section wrapper ──────────────────────────────────────────
-  const Section = ({ title, icon: Icon, children }) => (
+function Section({ title, icon: Icon, children }) {
+  return (
     <div
       style={{
         backgroundColor: 'var(--white)',
@@ -98,6 +80,26 @@ export default function AdminSettings() {
       {children}
     </div>
   )
+}
+
+export default function AdminSettings() {
+  const toast = useToast()
+
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ipas-settings')
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : { ...DEFAULT_SETTINGS }
+    } catch {
+      return { ...DEFAULT_SETTINGS }
+    }
+  })
+
+  const set = (k, v) => setSettings((s) => ({ ...s, [k]: v }))
+
+  const handleSave = () => {
+    localStorage.setItem('ipas-settings', JSON.stringify(settings))
+    toast.success('Pengaturan berhasil disimpan.')
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -117,7 +119,7 @@ export default function AdminSettings() {
               min={0}
               max={60}
               value={settings.late_tolerance}
-              onChange={(e) => set('late_tolerance', parseInt(e.target.value) || 0)}
+              onChange={(e) => set('late_tolerance', parseInt(e.target.value, 10) || 0)}
               className="input-field"
               style={{ width: 100, fontSize: '1rem', fontWeight: 600 }}
             />
@@ -236,8 +238,8 @@ export default function AdminSettings() {
           borderRadius: '0.75rem', cursor: 'pointer',
           color: 'var(--text)', fontWeight: 700, fontSize: '0.95rem',
         }}
-        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--teahover)'}
-        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--teagreen)'}
+        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
+        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
       >
         <Save size={18} /> Simpan Pengaturan
       </button>
