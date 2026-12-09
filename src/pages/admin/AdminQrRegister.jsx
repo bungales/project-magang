@@ -105,27 +105,6 @@ export default function AdminQrRegister() {
     }
   }
 
-  // Simpan jika admin mengubah kode secara manual
-  const handleSaveManual = async () => {
-    if (!selected || !qrCode.trim()) {
-      toast.error('Kode QR tidak boleh kosong.')
-      return
-    }
-
-    try {
-      setSaving(true)
-      const trimmed = qrCode.trim()
-      await updateQrCode(selected.id, trimmed)
-      toast.success(`QR Code berhasil diperbarui untuk ${selected.name}`)
-      await fetchInterns(selected.id)
-    } catch (error) {
-      console.error('Gagal menyimpan QR manual:', error)
-      toast.error(error.message || 'Gagal menyimpan QR Code.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   // Unduh Kartu Pass QR PNG lengkap untuk diberikan ke peserta magang
   const handleDownloadCard = () => {
     const sourceCanvas = qrWrapperRef.current?.querySelector('canvas')
@@ -304,27 +283,6 @@ export default function AdminQrRegister() {
               >
                 <Sparkles size={16} /> {saving ? 'Menyimpan...' : 'Otomatis Generate QR Baru'}
               </button>
-
-              {/* Input Manual (Opsional jika ingin kode khusus) */}
-              <div className="pt-2 border-t border-gray-100 dark:border-gray-700">
-                <label className="label">Atau Input Kode Manual</label>
-                <div className="flex gap-2">
-                  <input
-                    value={qrCode}
-                    onChange={(e) => setQrCode(e.target.value)}
-                    placeholder="Masukkan kode QR khusus"
-                    className="input-field text-sm font-mono flex-1"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveManual}
-                    disabled={saving || !qrCode.trim() || qrCode.trim() === selected.qr_code}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800 text-white disabled:opacity-40"
-                  >
-                    Simpan
-                  </button>
-                </div>
-              </div>
             </div>
           )}
         </div>
