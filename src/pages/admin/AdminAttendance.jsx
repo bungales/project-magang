@@ -131,7 +131,7 @@ export default function AdminAttendance() {
             <label className="label text-xs">Unit</label>
             <select value={filters.unit} onChange={(e) => setFilter('unit', e.target.value)} className="input-field text-sm">
               <option value="">Semua Unit</option>
-              {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              {UNITS.map((u) => <option key={u.code} value={u.label}>{u.code} — {u.label}</option>)}
             </select>
           </div>
           <div>

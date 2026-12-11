@@ -1,9 +1,93 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, User, Pencil, Trash2, X, Save, SlidersHorizontal, Upload, QrCode } from 'lucide-react'
+import { Search, User, Pencil, Trash2, X, Save, SlidersHorizontal, Upload, QrCode, UserPlus } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../components/ui/Toast'
 import { UNITS, AREAS } from '../../lib/constants'
+
+// ── Modal Tambah ─────────────────────────────────────────────
+function AddModal({ onClose, onSave, saving }) {
+  const [form, setForm] = useState({
+    name: '', institution: '', unit: '', area: '',
+    period_start: '', period_end: '', pic: '',
+  })
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', padding: '1rem' }}>
+      <div style={{ width: '100%', maxWidth: 440, backgroundColor: 'var(--white)', border: '1.5px solid var(--beige)', borderRadius: '1rem', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.15)' }}>
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.25rem', borderBottom: '1.5px solid var(--beige)', backgroundColor: 'var(--cornsilk)' }}>
+          <div>
+            <p style={{ fontWeight: 700, color: 'var(--text)', fontSize: '0.875rem' }}>Tambah Peserta Magang</p>
+            <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 2 }}>Input data manual peserta baru</p>
+          </div>
+          <button onClick={onClose} disabled={saving} style={{ padding: '0.375rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer', backgroundColor: 'transparent', color: 'var(--muted)' }}>
+            <X size={18} />
+          </button>
+        </div>
+        {/* Form */}
+        <form
+          onSubmit={(e) => { e.preventDefault(); onSave(form) }}
+          style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}
+        >
+          <div>
+            <label className="label">Nama Lengkap <span style={{ color: '#dc2626' }}>*</span></label>
+            <input required value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Nama lengkap peserta" className="input-field" style={{ fontSize: '0.875rem' }} />
+          </div>
+          <div>
+            <label className="label">Asal Sekolah / Universitas</label>
+            <input value={form.institution} onChange={(e) => set('institution', e.target.value)} placeholder="Contoh: Universitas Riau" className="input-field" style={{ fontSize: '0.875rem' }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div>
+              <label className="label">Unit Kerja</label>
+              <select value={form.unit} onChange={(e) => set('unit', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }}>
+                <option value="">Pilih Unit</option>
+                {UNITS.map((u) => <option key={u.code} value={u.label}>{u.code} — {u.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Area Kerja</label>
+              <select value={form.area} onChange={(e) => set('area', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }}>
+                <option value="">Pilih Area</option>
+                {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div>
+              <label className="label">Mulai Magang</label>
+              <input type="date" value={form.period_start} onChange={(e) => set('period_start', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }} />
+            </div>
+            <div>
+              <label className="label">Selesai Magang</label>
+              <input type="date" value={form.period_end} onChange={(e) => set('period_end', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }} />
+            </div>
+          </div>
+          <div>
+            <label className="label">PIC / Pembimbing</label>
+            <input value={form.pic} onChange={(e) => set('pic', e.target.value)} placeholder="Nama pembimbing" className="input-field" style={{ fontSize: '0.875rem' }} />
+          </div>
+          <div style={{ display: 'flex', gap: '0.75rem', paddingTop: '0.25rem' }}>
+            <button
+              type="submit" disabled={saving}
+              style={{ flex: 1, padding: '0.625rem', backgroundColor: 'var(--teagreen)', color: 'var(--text)', fontWeight: 600, fontSize: '0.875rem', borderRadius: '0.75rem', border: '1.5px solid var(--teahover)', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+            >
+              <UserPlus size={15} /> {saving ? 'Menyimpan...' : 'Tambah'}
+            </button>
+            <button
+              type="button" onClick={onClose} disabled={saving}
+              style={{ flex: 1, padding: '0.625rem', backgroundColor: 'var(--white)', color: 'var(--text)', fontSize: '0.875rem', fontWeight: 500, borderRadius: '0.75rem', border: '1.5px solid var(--beige)', cursor: 'pointer' }}
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
 
 // ── Modal Edit ───────────────────────────────────────────────
 function EditModal({ intern, onClose, onSave, saving }) {
@@ -81,7 +165,7 @@ function EditModal({ intern, onClose, onSave, saving }) {
               <label className="label">Unit Kerja</label>
               <select value={form.unit} onChange={(e) => set('unit', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }}>
                 <option value="">Pilih Unit</option>
-                {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                {UNITS.map((u) => <option key={u.code} value={u.label}>{u.code} — {u.label}</option>)}
               </select>
             </div>
             <div>
@@ -146,13 +230,14 @@ function EditModal({ intern, onClose, onSave, saving }) {
 const PER_PAGE = 10
 
 export default function AdminInterns() {
-  const { getAllInterns, deleteIntern, updateIntern } = useAuth()
+  const { getAllInterns, deleteIntern, updateIntern, importInterns } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
 
   const [interns, setInterns] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [showAdd, setShowAdd] = useState(false)
   const [search, setSearch] = useState('')
   const [showFilter, setShowFilter] = useState(false)
   const [unitFilter, setUnitFilter] = useState('')
@@ -219,6 +304,30 @@ export default function AdminInterns() {
     }
   }
 
+  const handleAdd = async (formData) => {
+    try {
+      setSaving(true)
+      const result = await importInterns([{
+        name: formData.name,
+        institution: formData.institution,
+        institution_name: formData.institution,
+        unit: formData.unit,
+        area: formData.area,
+        period_start: formData.period_start,
+        period_end: formData.period_end,
+        pic: formData.pic,
+      }])
+      setShowAdd(false)
+      toast.success(`Peserta "${formData.name}" berhasil ditambahkan.`)
+      await fetchInterns()
+    } catch (error) {
+      console.error('Gagal menambah peserta:', error)
+      toast.error(error.message || 'Gagal menambahkan peserta.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -258,6 +367,23 @@ export default function AdminInterns() {
             <SlidersHorizontal size={15} /> Filter
           </button>
 
+          {/* Tombol Tambah */}
+          <button
+            onClick={() => setShowAdd(true)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.5rem',
+              padding: '0.625rem 1rem',
+              backgroundColor: 'var(--white)',
+              border: '1.5px solid var(--teagreen)',
+              borderRadius: '0.75rem', cursor: 'pointer',
+              color: 'var(--text)', fontWeight: 600, fontSize: '0.875rem',
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--cornsilk)'}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--white)'}
+          >
+            <UserPlus size={15} /> Tambah
+          </button>
+
           {/* Import Data button */}
           <button
             onClick={() => navigate('/admin/import')}
@@ -294,7 +420,7 @@ export default function AdminInterns() {
                 style={{ fontSize: '0.875rem' }}
               >
                 <option value="">Semua Unit</option>
-                {units.map((u) => <option key={u} value={u}>{u}</option>)}
+                {UNITS.map((u) => <option key={u.code} value={u.label}>{u.code} — {u.label}</option>)}
               </select>
             </div>
             <button
@@ -500,6 +626,15 @@ export default function AdminInterns() {
           intern={editTarget}
           onClose={() => setEditTarget(null)}
           onSave={handleSave}
+          saving={saving}
+        />
+      )}
+
+      {/* Modal Tambah */}
+      {showAdd && (
+        <AddModal
+          onClose={() => setShowAdd(false)}
+          onSave={handleAdd}
           saving={saving}
         />
       )}

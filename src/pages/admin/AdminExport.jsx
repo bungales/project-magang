@@ -224,7 +224,7 @@ export default function AdminExport() {
             <label className="label">Unit Kerja</label>
             <select value={filters.unit} onChange={(e) => setF('unit', e.target.value)} className="input-field" style={{ fontSize: '0.875rem' }}>
               <option value="">Semua Unit</option>
-              {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              {UNITS.map((u) => <option key={u.code} value={u.label}>{u.code} — {u.label}</option>)}
             </select>
           </div>
 

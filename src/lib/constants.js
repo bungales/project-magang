@@ -58,16 +58,24 @@ export const ROLES = {
 }
 
 export const UNITS = [
-  'SDM & Umum',
-  'Keuangan',
-  'Operasional Bandara',
-  'IT & Teknologi',
-  'Keamanan (Avsec)',
-  'Pelayanan Pelanggan',
-  'Teknik & Pemeliharaan',
-  'Komersial & Bisnis',
-  'Hukum & Kepatuhan',
-  'Komunikasi & Humas',
+  { code: 'PKU.GMK',  label: 'General Manager' },
+  { code: 'PKU.GOPC', label: 'Airport Operation Center' },
+  { code: 'PKU.GQSM', label: 'Airport Quality & Safety Management System' },
+  { code: 'PKU.GBCC', label: 'Branch Communication & CSR' },
+  { code: 'PKU.GLEC', label: 'Legal & Compliance' },
+  { code: 'PKU.GAGS', label: 'Asset Management & General Services (GAGS)' },
+  { code: 'PKU.OOS',  label: 'Airport Operation, Services & Security' },
+  { code: 'PKU.OOSA', label: 'Airport Operation Airside' },
+  { code: 'PKU.OOSL', label: 'Airport Operation Landside & Terminal Services' },
+  { code: 'PKU.OOSR', label: 'Airport Rescue & Fire Fighting' },
+  { code: 'PKU.OOSC', label: 'Airport Security' },
+  { code: 'PKU.TTE',  label: 'Airport Technical' },
+  { code: 'PKU.TTEF', label: 'Airport Facilities' },
+  { code: 'PKU.TTEQ', label: 'Airport Equipment' },
+  { code: 'PKU.TTET', label: 'Airport Technology' },
+  { code: 'PKU.CCO',  label: 'Airport Commercial' },
+  { code: 'PKU.CCOA', label: 'Aero Commercial' },
+  { code: 'PKU.CCON', label: 'Non-Aero Commercial' },
 ]
 
 export const AREAS = [
