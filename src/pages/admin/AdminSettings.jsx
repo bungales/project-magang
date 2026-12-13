@@ -295,21 +295,23 @@ export default function AdminSettings() {
       </div>
 
       {/* Save button */}
-      <button
-        onClick={handleSave}
-        style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-          padding: '0.875rem 1.5rem',
-          backgroundColor: 'var(--teagreen)',
-          border: '1.5px solid var(--teahover)',
-          borderRadius: '0.75rem', cursor: 'pointer',
-          color: 'var(--text)', fontWeight: 700, fontSize: '0.95rem',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
-        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
-      >
-        <Save size={18} /> Simpan Pengaturan
-      </button>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button
+          onClick={handleSave}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '0.5rem',
+            padding: '0.65rem 1.25rem',
+            backgroundColor: 'var(--teagreen)',
+            border: '1.5px solid var(--teahover)',
+            borderRadius: '0.75rem', cursor: 'pointer',
+            color: 'var(--text)', fontWeight: 700, fontSize: '0.875rem',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
+        >
+          <Save size={16} /> Simpan Pengaturan
+        </button>
+      </div>
     </div>
   )
 }

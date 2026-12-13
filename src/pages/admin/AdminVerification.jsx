@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   ShieldCheck, CheckCircle, XCircle, Search,
-  AlertTriangle, Ban, FileText, Camera, X,
+  AlertTriangle, Ban, FileText, Camera, X, Bell,
 } from 'lucide-react'
 import { useAttendance } from '../../context/AttendanceContext'
 import { useAuth } from '../../context/AuthContext'
@@ -192,7 +192,16 @@ export default function AdminVerification() {
           <p className="text-sm text-gray-500 mt-0.5">{pendingCount} menunggu verifikasi</p>
         </div>
         {pendingCount > 0 && (
-          <span className="bg-red-500 text-white text-xs font-bold px-2.5 py-1 rounded-full">
+          <span
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+              backgroundColor: '#ef4444', color: '#fff',
+              fontSize: '0.75rem', fontWeight: 700,
+              padding: '0.3rem 0.65rem',
+              borderRadius: 999,
+            }}
+          >
+            <Bell size={13} />
             {pendingCount}
           </span>
         )}

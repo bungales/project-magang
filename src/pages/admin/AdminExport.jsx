@@ -415,26 +415,27 @@ export default function AdminExport() {
       </div>
 
       {/* Export button */}
-      <button
-        onClick={handleExport}
-        style={{
-          width: '100%', padding: '1rem',
-          backgroundColor: 'var(--teagreen)',
-          border: '1.5px solid var(--teahover)',
-          borderRadius: '0.75rem', cursor: 'pointer',
-          color: 'var(--text)', fontWeight: 700, fontSize: '1rem',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.625rem',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
-        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
-      >
-        <FileSpreadsheet size={20} />
-        Export ke Excel (.xlsx) — {rekap.length} Peserta
-      </button>
-
-      <p style={{ fontSize: '0.75rem', color: 'var(--muted)', textAlign: 'center' }}>
-        File akan tersimpan dalam format .xlsx (kompatibel dengan Microsoft Excel)
-      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem' }}>
+        <button
+          onClick={handleExport}
+          style={{
+            padding: '0.65rem 1.25rem',
+            backgroundColor: 'var(--teagreen)',
+            border: '1.5px solid var(--teahover)',
+            borderRadius: '0.75rem', cursor: 'pointer',
+            color: 'var(--text)', fontWeight: 700, fontSize: '0.875rem',
+            display: 'flex', alignItems: 'center', gap: '0.5rem',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
+        >
+          <FileSpreadsheet size={16} />
+          Export ke Excel (.xlsx) — {rekap.length} Peserta
+        </button>
+        <p style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+          File akan tersimpan dalam format .xlsx (kompatibel dengan Microsoft Excel)
+        </p>
+      </div>
 
       {/* Modal Zoom Foto */}
       {zoomPhoto && (
