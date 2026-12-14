@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Save, Clock, Bell, FileText, AlertTriangle } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Save, Clock, Bell, FileText, AlertTriangle, RefreshCw } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
 import { SHIFTS } from '../../lib/constants'
+import { supabase } from '../../lib/supabase' // Sesuaikan path client Supabase kamu
 
 const DEFAULT_SETTINGS = {
   late_tolerance: 15,
@@ -9,6 +10,20 @@ const DEFAULT_SETTINGS = {
   require_reason_late: true,
   require_reason_early: true,
   auto_approve: false,
+}
+
+const SHIFT_ID_MAP = {
+  pagi: 1,
+  ps: 2,
+  kantor: 3,
+  siang: 4,
+}
+
+const ID_TO_SHIFT_KEY = {
+  1: 'pagi',
+  2: 'ps',
+  3: 'kantor',
+  4: 'siang',
 }
 
 function ToggleRow({ label, desc, value, onChange }) {
@@ -82,7 +97,6 @@ function Section({ title, icon: Icon, children }) {
   )
 }
 
-// Build default shift times from SHIFTS constant
 const DEFAULT_SHIFT_TIMES = Object.fromEntries(
   Object.entries(SHIFTS).map(([key, s]) => [
     key,
@@ -95,26 +109,92 @@ function parseTime(str) {
   return { hour: isNaN(h) ? 0 : h, minute: isNaN(m) ? 0 : m }
 }
 
+// Potong detik dari tipe kolom TIME ("07:00:00" -> "07:00")
+function normalizeTimeStr(val, fallback) {
+  if (!val) return fallback
+  return String(val).slice(0, 5)
+}
+
 export default function AdminSettings() {
   const toast = useToast()
 
-  const [settings, setSettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('ipas-settings')
-      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : { ...DEFAULT_SETTINGS }
-    } catch {
-      return { ...DEFAULT_SETTINGS }
-    }
-  })
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS })
+  const [shiftTimes, setShiftTimes] = useState({ ...DEFAULT_SHIFT_TIMES })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
 
-  const [shiftTimes, setShiftTimes] = useState(() => {
-    try {
-      const saved = localStorage.getItem('ipas-shift-times')
-      return saved ? { ...DEFAULT_SHIFT_TIMES, ...JSON.parse(saved) } : { ...DEFAULT_SHIFT_TIMES }
-    } catch {
-      return { ...DEFAULT_SHIFT_TIMES }
+  useEffect(() => {
+    const fetchSettingsAndShifts = async () => {
+      try {
+        setLoading(true)
+
+        // 1. Ambil pasangan kunci & nilai dari public.pengaturan
+        const { data: cfgRows, error: cfgError } = await supabase
+          .from('pengaturan')
+          .select('kunci, nilai')
+
+        if (cfgError) throw cfgError
+
+        if (Array.isArray(cfgRows) && cfgRows.length > 0) {
+          const map = Object.fromEntries(cfgRows.map((r) => [r.kunci, r.nilai]))
+          const loadedSettings = {
+            late_tolerance:
+              map.late_tolerance !== undefined
+                ? parseInt(map.late_tolerance, 10) || 0
+                : DEFAULT_SETTINGS.late_tolerance,
+            notification_enabled:
+              map.notification_enabled !== undefined
+                ? map.notification_enabled === 'true'
+                : DEFAULT_SETTINGS.notification_enabled,
+            require_reason_late:
+              map.require_reason_late !== undefined
+                ? map.require_reason_late === 'true'
+                : DEFAULT_SETTINGS.require_reason_late,
+            require_reason_early:
+              map.require_reason_early !== undefined
+                ? map.require_reason_early === 'true'
+                : DEFAULT_SETTINGS.require_reason_early,
+            auto_approve:
+              map.auto_approve !== undefined
+                ? map.auto_approve === 'true'
+                : DEFAULT_SETTINGS.auto_approve,
+          }
+          setSettings(loadedSettings)
+          localStorage.setItem('ipas-settings', JSON.stringify(loadedSettings))
+        }
+
+        // 2. Ambil jam shift dari public.shift (kolom: id, kode, jam_mulai, jam_selesai)
+        const { data: shiftData, error: shiftError } = await supabase
+          .from('shift')
+          .select('id, kode, nama, jam_mulai, jam_selesai')
+          .order('id', { ascending: true })
+
+        if (shiftError) throw shiftError
+
+        if (Array.isArray(shiftData) && shiftData.length > 0) {
+          const updatedShifts = { ...DEFAULT_SHIFT_TIMES }
+          shiftData.forEach((row) => {
+            const key = row.kode || ID_TO_SHIFT_KEY[row.id]
+            if (key && updatedShifts[key]) {
+              updatedShifts[key] = {
+                clockIn: normalizeTimeStr(row.jam_mulai, updatedShifts[key].clockIn),
+                clockOut: normalizeTimeStr(row.jam_selesai, updatedShifts[key].clockOut),
+              }
+            }
+          })
+          setShiftTimes(updatedShifts)
+          localStorage.setItem('ipas-shift-times', JSON.stringify(updatedShifts))
+        }
+      } catch (err) {
+        console.error('Gagal memuat pengaturan dari Supabase:', err)
+        toast.error('Gagal memuat pengaturan dari server.')
+      } finally {
+        setLoading(false)
+      }
     }
-  })
+
+    fetchSettingsAndShifts()
+  }, [])
 
   const set = (k, v) => setSettings((s) => ({ ...s, [k]: v }))
 
@@ -125,8 +205,7 @@ export default function AdminSettings() {
     }))
   }
 
-  const handleSave = () => {
-    // Validate shift times format
+  const handleSave = async () => {
     const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/
     for (const [key, times] of Object.entries(shiftTimes)) {
       if (!timeRegex.test(times.clockIn) || !timeRegex.test(times.clockOut)) {
@@ -142,9 +221,61 @@ export default function AdminSettings() {
         return
       }
     }
-    localStorage.setItem('ipas-settings', JSON.stringify(settings))
-    localStorage.setItem('ipas-shift-times', JSON.stringify(shiftTimes))
-    toast.success('Pengaturan berhasil disimpan.')
+
+    try {
+      setSaving(true)
+
+      // 1. Simpan ke public.pengaturan dalam format kunci & nilai
+      const nowIso = new Date().toISOString()
+      const payloadPengaturan = [
+        { kunci: 'late_tolerance', nilai: String(Number(settings.late_tolerance) || 0), updated_at: nowIso },
+        { kunci: 'notification_enabled', nilai: String(Boolean(settings.notification_enabled)), updated_at: nowIso },
+        { kunci: 'require_reason_late', nilai: String(Boolean(settings.require_reason_late)), updated_at: nowIso },
+        { kunci: 'require_reason_early', nilai: String(Boolean(settings.require_reason_early)), updated_at: nowIso },
+        { kunci: 'auto_approve', nilai: String(Boolean(settings.auto_approve)), updated_at: nowIso },
+      ]
+
+      const { error: cfgError } = await supabase
+        .from('pengaturan')
+        .upsert(payloadPengaturan, { onConflict: 'kunci' })
+
+      if (cfgError) throw cfgError
+
+      // 2. Update jam_mulai & jam_selesai di tabel public.shift
+      const shiftUpdates = Object.entries(shiftTimes).map(([key, times]) => {
+        const shiftId = SHIFTS[key]?.id || SHIFT_ID_MAP[key]
+        return supabase
+          .from('shift')
+          .update({
+            jam_mulai: `${times.clockIn}:00`,
+            jam_selesai: `${times.clockOut}:00`,
+          })
+          .eq('id', shiftId)
+      })
+
+      const results = await Promise.all(shiftUpdates)
+      const firstShiftErr = results.find((r) => r.error)?.error
+      if (firstShiftErr) throw firstShiftErr
+
+      localStorage.setItem('ipas-settings', JSON.stringify(settings))
+      localStorage.setItem('ipas-shift-times', JSON.stringify(shiftTimes))
+
+      toast.success('Pengaturan berhasil disimpan ke database.')
+    } catch (err) {
+      console.error('Gagal menyimpan pengaturan:', err)
+      toast.error(err.message || 'Gagal menyimpan pengaturan ke database.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '2rem', color: 'var(--muted)' }}>
+        <RefreshCw size={18} className="animate-spin" />
+        <span style={{ fontSize: '0.875rem' }}>Memuat pengaturan sistem...</span>
+      </div>
+    )
   }
 
   return (
@@ -298,18 +429,21 @@ export default function AdminSettings() {
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           onClick={handleSave}
+          disabled={saving}
           style={{
             display: 'flex', alignItems: 'center', gap: '0.5rem',
             padding: '0.65rem 1.25rem',
             backgroundColor: 'var(--teagreen)',
             border: '1.5px solid var(--teahover)',
-            borderRadius: '0.75rem', cursor: 'pointer',
+            borderRadius: '0.75rem',
+            cursor: saving ? 'not-allowed' : 'pointer',
+            opacity: saving ? 0.6 : 1,
             color: 'var(--text)', fontWeight: 700, fontSize: '0.875rem',
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
+          onMouseEnter={(e) => !saving && (e.currentTarget.style.backgroundColor = 'var(--teahover)')}
+          onMouseLeave={(e) => !saving && (e.currentTarget.style.backgroundColor = 'var(--teagreen)')}
         >
-          <Save size={16} /> Simpan Pengaturan
+          <Save size={16} /> {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
         </button>
       </div>
     </div>
